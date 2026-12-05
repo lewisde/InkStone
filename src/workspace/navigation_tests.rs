@@ -55,7 +55,7 @@ fn find_in_files_opens_the_match_at_its_line(cx: &mut TestAppContext) {
     cx.update(|cx| workspace.update(cx, |workspace, cx| workspace.show_folder(project.clone(), cx)));
     cx.run_until_parked();
 
-    press(cx, handle, "secondary-shift-f");
+    press(cx, handle, "ctrl-shift-f");
     assert!(dialog_open(cx, handle));
     type_text(cx, handle, "needle");
     cx.executor().advance_clock(Duration::from_millis(300));
@@ -74,7 +74,7 @@ fn find_in_files_opens_the_match_at_its_line(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn find_in_files_needs_somewhere_to_look(cx: &mut TestAppContext) {
     let (handle, _) = open_workspace(cx, &test_dir("find-in-files-none"));
-    press(cx, handle, "secondary-shift-f");
+    press(cx, handle, "ctrl-shift-f");
     assert!(!dialog_open(cx, handle));
 }
 
