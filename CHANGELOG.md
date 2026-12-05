@@ -20,6 +20,7 @@
 ### 🧹 Lint
 
 - `cargo clippy --all-targets` is clean. The `THEME_CYCLE` cache type is now a small `ThemeCycle` struct, and `Buffer::new`'s argument count is fixed (now takes a `BufferParams` struct). The single-instance encode path keeps its borrow: `path_bytes` returns `Vec<u8>` on every platform, so `&path_bytes(path)` is required on Windows and clippy does not call it needless there
+- `env_dir` in `src/storage.rs` is now gated by platform (`#[cfg(not(target_os = "macos"))]`) so the macOS build no longer warns `function env_dir is never used`. It is only defined where it is called (Windows and Linux), matching its callers
 
 ### 🎛️ Title bar
 

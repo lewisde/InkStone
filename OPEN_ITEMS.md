@@ -146,6 +146,19 @@ what `range_to_bounds` is for. Don't bother without the upstream change.
 
 ---
 
+### 6. `env_dir` warned "never used" on macOS — gated by platform
+
+`src/storage.rs` defined `env_dir` unconditionally, but it is only referenced in
+the Linux XDG branch of `Storage::from_env` and the `storage_uses_xdg` test, both
+excluded on Windows and macOS; the macOS branch/test use `home_dir`. So on macOS the
+function compiled-but-never-called and the compiler emitted `function env_dir is
+never used`. The warning appeared only on macOS (CI run 47566069233); Linux and
+Windows already called `env_dir`, so they were clean.
+
+**Fix.** Gated the definition with `#[cfg(not(target_os = "macos"))]` so `env_dir`
+is only defined where it is actually called (Windows and Linux). Verified with
+`cargo check`, `cargo clippy --all-targets`, and the storage unit tests.
+
 ## The debounce question is settled: per-mirror, not shared
 
 The shared-mirror idea — one debounced task doing colors, preview, and minimap

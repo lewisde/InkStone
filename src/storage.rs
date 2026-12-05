@@ -222,6 +222,12 @@ fn app_dir(base: Option<PathBuf>) -> PathBuf {
 }
 
 /// An environment variable that holds an absolute directory path.
+///
+/// Defined only where it is referenced. `env_dir` is called from the XDG branch
+/// of `Storage::from_env` and from the `storage_uses_xdg` test, both of which are
+/// excluded on Windows and macOS; on macOS nothing calls it, so it must not be
+/// defined there or the compiler warns it is never used.
+#[cfg(not(target_os = "macos"))]
 fn env_dir(var: &str) -> Option<PathBuf> {
     std::env::var_os(var)
         .map(PathBuf::from)
