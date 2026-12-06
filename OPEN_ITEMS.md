@@ -27,9 +27,21 @@ to be mostly irrelevant. Record that before someone re-derives it.
 `cmd-shift-end` chords are now bound in `src/workspace/mod.rs` `init` (context
 `"Input"`), mirroring the `ctrl-` variants that gpui-base installs only off macOS.
 The macOS CI run at `c6ad615` went from 15 failures to 3: the 12 cursor-placement
-failures listed below now pass. The remaining 3 are separate: the two minimap tests
-(`0` vs `301` lines) and `find_in_files_opens_the_match_at_its_line`
-(`assertion failed: dialog_open(cx, handle)`).
+failures listed below now pass.
+
+**Update 2026-12-05 (later).**
+- The two minimap failures (`0` vs `301` lines) were a test-settle timing bug,
+  fixed by 4f559d2 (`test: poll for the minimap build instead of a fixed settle`).
+- The last one, `find_in_files_opens_the_match_at_its_line`
+  (`assertion failed: dialog_open(cx, handle)`), was **not** timing. The chord
+  `secondary-shift-f` resolves to `cmd-shift-f` on macOS, and gpui-base's built-in
+  `cmd-shift-f` -> `Replace` (registered in the `"Input"` context) outranked
+  slate's `"Workspace"`-context `FindInFiles` binding, so the action never ran.
+  Fixed by binding the chord in the global (no-context) and `"Input"` contexts
+  in `src/workspace/find_in_files.rs` `init`, so it outranks gpui-base's
+  `Replace` binding; the test presses stay on `secondary-shift-f`
+  (`src/workspace/navigation_tests.rs` lines 58 and 77). The macOS CI needs a
+  re-run to confirm `Cmd+Shift+F` now opens Find in Files there.
 
 **What the three runs say.** Across `29e75fe`, `2f00531` and `b954f96` the failing set
 has been 18, 16, 15. Four tests were fixed by binding chords as `secondary-`
@@ -59,9 +71,10 @@ fully green before the conversion. So "macOS drops Control chords" is wrong, and
 `Cmd+S` — was never going to fix these.
 
 **The one genuinely new failure.** `navigation_tests::find_in_files_opens_the_match_at_
-its_line` fails on `assertion failed: dialog_open(cx, handle)` and has failed in both
-runs since the conversion; `find_in_files` runs a background search, so it may be the
-only timing-sensitive one in the set. Start there if you want a quick signal.
+its_line` failed on `assertion failed: dialog_open(cx, handle)` in the runs since
+the conversion. It was the chord collision described above, not a timing issue:
+the dialog assert runs before any clock advance, and the search debounce comes
+later in the test.
 
 **Next pass.** Establish where the cursor actually is after `type_text` into a fresh
 tab on macOS, and which of the first mover keys is being dropped. `find_tests` is the
@@ -231,6 +244,8 @@ So these do not get re-investigated:
 
 ---
 
-*194 tests pass locally as of 2026-12-05, and Linux and Windows CI were green at
-`b954f96`. macOS CI fails 3 — item 1. Re-run `cargo test` and
-`cargo clippy --all-targets` before acting on the line numbers here.*
+*195 tests pass locally as of 2026-12-05, and Linux and Windows CI were green.
+macOS CI needs a re-run with the restored `secondary-shift-f` Find in Files
+chord; the earlier green run used the `ctrl-shift-f` chord. Re-run
+`cargo test` and `cargo clippy --all-targets` before acting on the line
+numbers here.*

@@ -10,6 +10,7 @@
 - Shortcut chords now use gpui's `secondary-` modifier, so the key that means "the platform's command key" is `Cmd` on macOS and `Ctrl` on Linux and Windows. Find, Save, Close tab, Quit and the rest follow the platform: `Cmd+F`, `Cmd+S`, `Cmd+W`, `Cmd+Q` on a Mac. Previously every chord was spelled `ctrl-`, which is what a Wayland-only Slate had reason to do
 - `Ctrl+Tab` and `Ctrl+Shift+Tab` stay on `Ctrl` on every platform. macOS gives `Cmd+Tab` to the window manager, so binding it would have traded a broken shortcut for one no app can see
 - Shortcut references in this file and in the docs are written as `Ctrl+...`. On macOS read those as `Cmd+...`
+- The Find in Files chord keeps the platform-neutral `secondary-shift-f` spelling (`Ctrl+Shift+F` on Linux and Windows, `Cmd+Shift+F` on macOS), and its binding is registered in the global and `Input` contexts so it outranks gpui-base's built-in `cmd-shift-f` -> `Replace` binding (registered in the `"Input"` context) on macOS
 
 ### 🛠️ Build
 

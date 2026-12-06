@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, IndexPath, WindowExt as _, h_flex};
 use gpui_kit::*;
 
 use super::buffer::BufferId;
-use super::{KEY_CONTEXT, Workspace};
+use super::Workspace;
 use crate::file_index;
 use crate::file_search::{self, Match};
 
@@ -25,7 +25,12 @@ const MIN_QUERY: usize = 2;
 const DEBOUNCE: Duration = Duration::from_millis(200);
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("ctrl-shift-f", FindInFiles, Some(KEY_CONTEXT))]);
+    // Bind in both global and Input contexts so it wins over gpui_base's Replace
+    // binding (cmd-shift-f -> Replace in Input context on macOS).
+    cx.bind_keys([
+        KeyBinding::new("secondary-shift-f", FindInFiles, None),
+        KeyBinding::new("secondary-shift-f", FindInFiles, Some("Input")),
+    ]);
 }
 
 /// The files Find in Files reads, and what the current query found.
