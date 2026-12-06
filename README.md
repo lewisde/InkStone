@@ -86,17 +86,7 @@ Bash/Shell, C, C++, CSS, Diff, Go, HTML, Java, JavaScript, JSON, Lua, Makefile, 
 
 ## Install
 
-On Arch and Arch-based distros (CachyOS, EndeavourOS, Manjaro), Slate is on the AUR as `slate-editor`. The name `slate` was already taken by a pixel art editor, and both install a `slate` command, so pacman won't let you have the two at once.
-
-```bash
-yay -S slate-editor
-```
-
-OR 
-
-```bash
-paru -S slate-editor
-```
+On Arch and Arch-based distros (CachyOS, EndeavourOS, Manjaro), Slate ~~is on the AUR as `slate-editor`~~. ~~The name `slate` was already taken by a pixel art editor, and both install a `slate` command, so pacman won't let you have the two at once.~~
 
 On anything else, build it yourself with the steps below.
 
@@ -119,7 +109,7 @@ If Slate prints "couldn't open a window" on Linux and exits, it may not have fou
 ## Build and run
 
 ```bash
-git clone https://github.com/pinkpixel-dev/slate.git
+git clone https://github.com/lewisde/slate.git
 cd slate
 cargo run --release
 ```
@@ -131,6 +121,8 @@ cargo run --release -- path/to/file.md
 ```
 
 Run `slate --help` to see the options and `slate --version` for the version. A file whose name starts with a dash has to go after `--`, or be written as `./name`.
+
+Platform-specific build and install notes: [`docs/build-linux.md`](docs/build-linux.md), [`docs/build-macos.md`](docs/build-macos.md), [`docs/build-windows.md`](docs/build-windows.md).
 
 The first build compiles a lot of dependencies, so it takes a few minutes. After that, rebuilds are quick.
 

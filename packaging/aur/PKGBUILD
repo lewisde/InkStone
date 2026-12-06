@@ -5,7 +5,7 @@ pkgver=1.1.0
 pkgrel=1
 pkgdesc="A fast, minimal text editor for Linux, built with GPUI Kit"
 arch=('x86_64')
-url="https://github.com/pinkpixel-dev/slate"
+url="https://github.com/lewisde/slate"
 license=('Apache-2.0')
 depends=(
   'fontconfig'

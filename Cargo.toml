@@ -5,7 +5,7 @@ edition = "2024"
 description = "A fast, minimal text editor, built with GPUI Kit"
 license = "Apache-2.0"
 authors = ["Pink Pixel <admin@pinkpixel.dev>"]
-repository = "https://github.com/pinkpixel-dev/slate"
+repository = "https://github.com/lewisde/slate"
 publish = false
 
 [dependencies]
