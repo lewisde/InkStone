@@ -47,6 +47,29 @@ mod session_tests;
 mod tests;
 #[cfg(test)]
 mod wrap_tests;
+<<<<<<< HEAD
+=======
+#[cfg(test)]
+mod session_tests;
+#[cfg(test)]
+mod palette_tests;
+#[cfg(test)]
+mod disk_tests;
+#[cfg(test)]
+mod preview_tests;
+#[cfg(test)]
+mod minimap_tests;
+#[cfg(test)]
+mod editing_tests;
+#[cfg(test)]
+mod color_swatch_tests;
+#[cfg(test)]
+mod file_action_tests;
+#[cfg(test)]
+mod navigation_tests;
+#[cfg(test)]
+mod render_key_tests;
+>>>>>>> 881311c (test: count workspace repaints across a blink-only notify)
 
 use std::cell::Cell;
 use std::path::PathBuf;
