@@ -4,10 +4,19 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Manual trigger. Lets us force a run to tell "my trigger is broken" apart
+  # from "GitHub Actions is down", instead of inferring it from the API.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR pushes; keep every run on main for history.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: build (${{ matrix.name }})
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -27,6 +36,10 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          # rustfmt and clippy are not installed by default; without these the
+          # format and lint steps below have no binaries to call.
+          components: rustfmt, clippy
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
@@ -48,11 +61,20 @@ jobs:
             libvulkan-dev \
             vulkan-tools
 
+      - name: Check formatting
+        run: cargo fmt --check
+
       - name: Build (release)
         run: cargo build --release
 
       - name: Test
         run: cargo test --bin slate
+
+      # Lint gate, deliberately NOT yet -D warnings: CI has never run clippy, so
+      # any pre-existing warnings should surface here without turning the build
+      # red. Once this is confirmed clean, add -D warnings to make it enforce.
+      - name: Clippy
+        run: cargo clippy --all-targets
 
       - name: Upload macOS binary
         if: runner.os == 'macOS'
