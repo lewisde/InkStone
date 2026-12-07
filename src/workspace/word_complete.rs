@@ -3,7 +3,8 @@ use std::rc::Rc;
 use gpui_kit::component::input::{CompletionProvider, EditorState, Rope, RopeExt as _};
 use gpui_kit::*;
 use lsp_types::{
-    CompletionContext, CompletionResponse, InlineCompletionContext, InlineCompletionItem, InlineCompletionResponse,
+    CompletionContext, CompletionResponse, InlineCompletionContext, InlineCompletionItem,
+    InlineCompletionResponse,
 };
 
 use super::Workspace;
@@ -62,7 +63,11 @@ impl CompletionProvider for WordCompleter {
         cx.background_spawn(async move {
             let others: Vec<String> = others
                 .iter()
-                .map(|other| other.slice_lines(0..other.lines_len().min(OTHER_TAB_LINES)).to_string())
+                .map(|other| {
+                    other
+                        .slice_lines(0..other.lines_len().min(OTHER_TAB_LINES))
+                        .to_string()
+                })
                 .collect();
             let row = text.offset_to_point(offset).row;
             let first = row.saturating_sub(SEARCH_LINES);

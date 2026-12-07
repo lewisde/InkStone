@@ -111,7 +111,7 @@ fn path_from_bytes(bytes: &[u8]) -> PathBuf {
 
 #[cfg(unix)]
 mod imp {
-    use super::{decode, encode, Claim, Request};
+    use super::{Claim, Request, decode, encode};
     use futures::channel::mpsc;
     use std::io::{self, Read as _, Write as _};
     use std::os::unix::net::{UnixListener, UnixStream};
@@ -181,8 +181,8 @@ mod imp {
     };
     use windows_sys::Win32::System::IO::{GetOverlappedResult, OVERLAPPED};
     use windows_sys::Win32::System::Pipes::{
-        ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
-        PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+        ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
+        PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
     };
     use windows_sys::Win32::System::Threading::{
         CreateEventW, INFINITE, ResetEvent, WaitForSingleObject,
@@ -265,23 +265,23 @@ mod imp {
         tx: mpsc::UnboundedSender<Request>,
     ) {
         loop {
-            if pending
-                && finish_connect(handle, event, &mut overlapped.0).is_err() {
-                    match replace_pipe(handle, event, &mut overlapped.0, &socket) {
-                        Ok((next, connected)) => {
-                            handle = next;
-                            pending = !connected;
-                        }
-                        Err(_) => break,
+            if pending && finish_connect(handle, event, &mut overlapped.0).is_err() {
+                match replace_pipe(handle, event, &mut overlapped.0, &socket) {
+                    Ok((next, connected)) => {
+                        handle = next;
+                        pending = !connected;
                     }
-                    continue;
+                    Err(_) => break,
                 }
+                continue;
+            }
 
             if let Ok(message) = read_message(handle, event, &mut overlapped.0)
-                && tx.unbounded_send(decode(&message)).is_err() {
-                    unsafe { DisconnectNamedPipe(handle) };
-                    break;
-                }
+                && tx.unbounded_send(decode(&message)).is_err()
+            {
+                unsafe { DisconnectNamedPipe(handle) };
+                break;
+            }
 
             unsafe { DisconnectNamedPipe(handle) };
             match begin_connect(handle, event, &mut overlapped.0) {
@@ -359,8 +359,7 @@ mod imp {
 
     fn create_pipe(socket: &Path) -> io::Result<HANDLE> {
         let name = wide(socket);
-        let open_mode =
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED;
+        let open_mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED;
         let pipe_mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT;
         let handle = unsafe {
             CreateNamedPipeW(
@@ -477,10 +476,16 @@ mod tests {
             panic!("the first launch should listen");
         };
         let with_files = Request {
-            paths: vec![PathBuf::from(r"C:\tmp\a b.txt"), PathBuf::from(r"C:\tmp\ü.md")],
+            paths: vec![
+                PathBuf::from(r"C:\tmp\a b.txt"),
+                PathBuf::from(r"C:\tmp\ü.md"),
+            ],
             token: Some("token-123".into()),
         };
-        assert!(matches!(claim(&socket, &with_files).unwrap(), Claim::Forwarded));
+        assert!(matches!(
+            claim(&socket, &with_files).unwrap(),
+            Claim::Forwarded
+        ));
 
         let received = futures::executor::block_on(async { rx.next().await });
         assert_eq!(received, Some(with_files));
@@ -494,7 +499,8 @@ mod tests {
     use super::*;
 
     fn socket(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("slate-si-{}-{name}.sock", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("slate-si-{}-{name}.sock", std::process::id()));
         let _ = std::fs::remove_file(&path);
         path
     }
@@ -509,8 +515,14 @@ mod tests {
             paths: vec![PathBuf::from("/tmp/a b.txt"), PathBuf::from("/tmp/ü.md")],
             token: Some("token-123".into()),
         };
-        assert!(matches!(claim(&socket, &with_files).unwrap(), Claim::Forwarded));
-        assert!(matches!(claim(&socket, &Request::default()).unwrap(), Claim::Forwarded));
+        assert!(matches!(
+            claim(&socket, &with_files).unwrap(),
+            Claim::Forwarded
+        ));
+        assert!(matches!(
+            claim(&socket, &Request::default()).unwrap(),
+            Claim::Forwarded
+        ));
 
         let received = futures::executor::block_on(async { (rx.next().await, rx.next().await) });
         assert_eq!(received, (Some(with_files), Some(Request::default())));

@@ -16,10 +16,11 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{
-    CloseTab, DuplicateLine, FindInFiles, FindNext, FindPrevious, GoToLine, JoinLines, KEY_CONTEXT, MoveLineDown,
-    MoveLineUp, NewFile, NextTab, Open, OpenFolder, OpenSettings, PreviousTab, QuickOpen, Quit, ReopenClosedTab, Save,
-    SaveAs, ToggleCommandPalette, ToggleComment, ToggleMinimap, TogglePreview, ToggleSidebar, ToggleWhitespace, Build,
-    ToggleWordWrap, Workspace,
+    Build, CloseTab, DuplicateLine, FindInFiles, FindNext, FindPrevious, GoToLine, JoinLines,
+    KEY_CONTEXT, MoveLineDown, MoveLineUp, NewFile, NextTab, Open, OpenFolder, OpenSettings,
+    PreviousTab, QuickOpen, Quit, ReopenClosedTab, Save, SaveAs, ToggleCommandPalette,
+    ToggleComment, ToggleMinimap, TogglePreview, ToggleSidebar, ToggleWhitespace, ToggleWordWrap,
+    Workspace,
 };
 use crate::storage::MenuStyle;
 use crate::theme::{DEFAULT_THEME_NAME, ThemeCatalog};
@@ -32,7 +33,11 @@ const TITLE_BUTTON_SIZE: f32 = 24.;
 const RECENT_BUTTON_SIZE: f32 = 16.;
 
 impl Workspace {
-    pub(super) fn render_title_bar(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_title_bar(
+        &self,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let this = cx.entity().downgrade();
         let folder = self
             .active_buffer()
@@ -42,8 +47,12 @@ impl Workspace {
             .map(display_dir);
 
         let left = match self.settings.menu_style {
-            MenuStyle::Icons => self.render_icon_title_left(folder.clone(), cx).into_any_element(),
-            MenuStyle::Text => self.render_text_title_left(folder.clone(), cx).into_any_element(),
+            MenuStyle::Icons => self
+                .render_icon_title_left(folder.clone(), cx)
+                .into_any_element(),
+            MenuStyle::Text => self
+                .render_text_title_left(folder.clone(), cx)
+                .into_any_element(),
         };
 
         TitleBar::new()
@@ -59,7 +68,11 @@ impl Workspace {
             .child(left)
     }
 
-    fn render_icon_title_left(&self, folder: Option<String>, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_icon_title_left(
+        &self,
+        folder: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         h_flex()
             .gap_1()
             .items_center()
@@ -133,7 +146,11 @@ impl Workspace {
             })
     }
 
-    fn render_text_title_left(&self, folder: Option<String>, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_text_title_left(
+        &self,
+        folder: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         h_flex()
             .gap_0()
             .items_center()
@@ -221,21 +238,30 @@ impl Workspace {
                         })
                         .on_click(move |_, window, cx| {
                             let path = target.clone();
-                            _ = open.update(cx, |workspace, cx| workspace.open_path(path, false, window, cx));
+                            _ = open.update(cx, |workspace, cx| {
+                                workspace.open_path(path, false, window, cx)
+                            });
                         }),
                     );
                 }
                 let clear = this.clone();
-                menu.separator().item(PopupMenuItem::new("Clear Recent").on_click(move |_, _, cx| {
-                    _ = clear.update(cx, |workspace, cx| workspace.clear_recent(cx));
-                }))
+                menu.separator()
+                    .item(
+                        PopupMenuItem::new("Clear Recent").on_click(move |_, _, cx| {
+                            _ = clear.update(cx, |workspace, cx| workspace.clear_recent(cx));
+                        }),
+                    )
             })
     }
 
     /// A quick theme switcher; the full list also lives in Settings.
     fn render_theme_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let this = cx.entity().downgrade();
-        let active = self.settings.theme.clone().unwrap_or_else(|| DEFAULT_THEME_NAME.into());
+        let active = self
+            .settings
+            .theme
+            .clone()
+            .unwrap_or_else(|| DEFAULT_THEME_NAME.into());
         let themes = ThemeCatalog::global(cx).names();
 
         Button::new("theme")
@@ -254,7 +280,9 @@ impl Workspace {
                             .on_click(move |_, _, cx| {
                                 let theme = theme.clone();
                                 _ = pick.update(cx, |workspace, cx| {
-                                    workspace.update_appearance(cx, |settings| settings.theme = Some(theme));
+                                    workspace.update_appearance(cx, |settings| {
+                                        settings.theme = Some(theme)
+                                    });
                                 });
                             }),
                     );
@@ -283,18 +311,27 @@ impl Workspace {
                 Some(words) => bar.left(word_label(words)),
                 None => bar,
             })
-            .when(buffer.document.language().id == "markdown" || buffer.preview.is_some(), |bar| {
-                bar.right(
-                    Button::new("toggle-preview")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::BookOpen)
-                        .selected(buffer.preview.is_some())
-                        .accessibility_label("Markdown Preview")
-                        .tooltip_with_action("Markdown Preview", &TogglePreview, Some(KEY_CONTEXT))
-                        .on_click(|_, window, cx| window.dispatch_action(Box::new(TogglePreview), cx)),
-                )
-            })
+            .when(
+                buffer.document.language().id == "markdown" || buffer.preview.is_some(),
+                |bar| {
+                    bar.right(
+                        Button::new("toggle-preview")
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::BookOpen)
+                            .selected(buffer.preview.is_some())
+                            .accessibility_label("Markdown Preview")
+                            .tooltip_with_action(
+                                "Markdown Preview",
+                                &TogglePreview,
+                                Some(KEY_CONTEXT),
+                            )
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(TogglePreview), cx)
+                            }),
+                    )
+                },
+            )
             .right(
                 Button::new("toggle-word-wrap")
                     .ghost()
@@ -313,7 +350,9 @@ impl Workspace {
                     .selected(self.show_whitespace)
                     .accessibility_label("Show Whitespace")
                     .tooltip("Show Whitespace")
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleWhitespace), cx)),
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(ToggleWhitespace), cx)
+                    }),
             )
             .right(cursor)
             .right(self.render_indent_button(cx))
@@ -322,14 +361,18 @@ impl Workspace {
     }
 }
 
-
 fn action_item<A: Action>(menu: PopupMenu, label: &str, action: A) -> PopupMenu {
     menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
         window.dispatch_action(action.boxed_clone(), cx);
     }))
 }
 
-fn editor_action_item<A: Action>(menu: PopupMenu, label: &str, action: A, focus: &FocusHandle) -> PopupMenu {
+fn editor_action_item<A: Action>(
+    menu: PopupMenu,
+    label: &str,
+    action: A,
+    focus: &FocusHandle,
+) -> PopupMenu {
     let focus = focus.clone();
     menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
         // Restore editor focus so text-edit actions hit the editor, not the menu button.
@@ -338,7 +381,12 @@ fn editor_action_item<A: Action>(menu: PopupMenu, label: &str, action: A, focus:
     }))
 }
 
-fn file_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, _focus: &FocusHandle) -> PopupMenu {
+fn file_menu(
+    mut menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    _focus: &FocusHandle,
+) -> PopupMenu {
     menu = action_item(menu, "New File", NewFile);
     menu = action_item(menu, "Open File...", Open);
     menu = action_item(menu, "Open Folder...", OpenFolder);
@@ -352,7 +400,12 @@ fn file_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupM
     action_item(menu, "Quit", Quit)
 }
 
-fn edit_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, focus: &FocusHandle) -> PopupMenu {
+fn edit_menu(
+    mut menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    focus: &FocusHandle,
+) -> PopupMenu {
     use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
     menu = editor_action_item(menu, "Undo", Undo, focus);
     menu = editor_action_item(menu, "Redo", Redo, focus);
@@ -364,7 +417,12 @@ fn edit_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupM
     editor_action_item(menu, "Select All", SelectAll, focus)
 }
 
-fn selection_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, focus: &FocusHandle) -> PopupMenu {
+fn selection_menu(
+    mut menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    focus: &FocusHandle,
+) -> PopupMenu {
     use gpui_kit::component::input::SelectAll;
     menu = editor_action_item(menu, "Select All", SelectAll, focus);
     menu = menu.separator();
@@ -376,7 +434,12 @@ fn selection_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<P
     editor_action_item(menu, "Join Lines", JoinLines, focus)
 }
 
-fn find_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, _focus: &FocusHandle) -> PopupMenu {
+fn find_menu(
+    mut menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    _focus: &FocusHandle,
+) -> PopupMenu {
     use gpui_kit::component::input::{Replace, Search};
     menu = action_item(menu, "Find...", Search);
     menu = action_item(menu, "Find Next", FindNext);
@@ -387,7 +450,12 @@ fn find_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupM
     action_item(menu, "Find in Files...", FindInFiles)
 }
 
-fn view_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, _focus: &FocusHandle) -> PopupMenu {
+fn view_menu(
+    mut menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    _focus: &FocusHandle,
+) -> PopupMenu {
     menu = action_item(menu, "Command Palette...", ToggleCommandPalette);
     menu = menu.separator();
     menu = action_item(menu, "Build", Build);
@@ -401,7 +469,12 @@ fn view_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupM
     action_item(menu, "Previous Tab", PreviousTab)
 }
 
-fn goto_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, _focus: &FocusHandle) -> PopupMenu {
+fn goto_menu(
+    mut menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    _focus: &FocusHandle,
+) -> PopupMenu {
     menu = action_item(menu, "Quick Open...", QuickOpen);
     menu = action_item(menu, "Go to Line...", GoToLine);
     menu = menu.separator();
@@ -410,7 +483,12 @@ fn goto_menu(mut menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupM
     action_item(menu, "Reopen Closed Tab", ReopenClosedTab)
 }
 
-fn preferences_menu(menu: PopupMenu, _window: &mut Window, _cx: &mut Context<PopupMenu>, _focus: &FocusHandle) -> PopupMenu {
+fn preferences_menu(
+    menu: PopupMenu,
+    _window: &mut Window,
+    _cx: &mut Context<PopupMenu>,
+    _focus: &FocusHandle,
+) -> PopupMenu {
     action_item(menu, "Settings...", OpenSettings)
 }
 /// "12 selected", or "40 selected, 3 lines" when the selection spans lines.
@@ -420,7 +498,8 @@ fn selection_summary(text: &Rope, selected: std::ops::Range<usize>) -> Option<St
         return None;
     }
     let chars = text.byte_to_char_idx(selected.end) - text.byte_to_char_idx(selected.start);
-    let lines = text.offset_to_point(selected.end).row - text.offset_to_point(selected.start).row + 1;
+    let lines =
+        text.offset_to_point(selected.end).row - text.offset_to_point(selected.start).row + 1;
     Some(match lines {
         1 => format!("{chars} selected"),
         _ => format!("{chars} selected, {lines} lines"),
@@ -449,7 +528,14 @@ mod tests {
     fn selection_summary_counts_characters_and_lines() {
         let text = Rope::from_str("héllo\nworld\n");
         assert_eq!(selection_summary(&text, 3..3), None);
-        assert_eq!(selection_summary(&text, 0..6).as_deref(), Some("5 selected"), "é is one character");
-        assert_eq!(selection_summary(&text, 0..12).as_deref(), Some("11 selected, 2 lines"));
+        assert_eq!(
+            selection_summary(&text, 0..6).as_deref(),
+            Some("5 selected"),
+            "é is one character"
+        );
+        assert_eq!(
+            selection_summary(&text, 0..12).as_deref(),
+            Some("11 selected, 2 lines")
+        );
     }
 }

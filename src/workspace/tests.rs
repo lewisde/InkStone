@@ -26,7 +26,10 @@ pub(super) fn test_dir(name: &str) -> PathBuf {
     dir
 }
 
-pub(super) fn open_workspace(cx: &mut TestAppContext, dir: &Path) -> (AnyWindowHandle, Entity<Workspace>) {
+pub(super) fn open_workspace(
+    cx: &mut TestAppContext,
+    dir: &Path,
+) -> (AnyWindowHandle, Entity<Workspace>) {
     // The sidebar runs a real `notify` file watcher. Its events arrive on an OS
     // thread, which the deterministic test scheduler would flag as
     // non-deterministic; `allow_parking` is GPUI's escape hatch for real I/O.
@@ -95,10 +98,17 @@ fn tab_names(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Vec<Stri
     })
 }
 
-pub(super) fn open_file(cx: &mut TestAppContext, handle: AnyWindowHandle, workspace: &Entity<Workspace>, path: &Path) {
+pub(super) fn open_file(
+    cx: &mut TestAppContext,
+    handle: AnyWindowHandle,
+    workspace: &Entity<Workspace>,
+    path: &Path,
+) {
     let path = path.to_path_buf();
     cx.update_window(handle, |_, window, cx| {
-        workspace.update(cx, |workspace, cx| workspace.open_path(path, false, window, cx));
+        workspace.update(cx, |workspace, cx| {
+            workspace.open_path(path, false, window, cx)
+        });
     })
     .unwrap();
     cx.run_until_parked();
@@ -189,7 +199,10 @@ fn opening_a_file_into_pristine_untitled_renames_tab(cx: &mut TestAppContext) {
     assert_eq!(tab_names(cx, &workspace), ["hello.txt"]);
     cx.update(|cx| {
         assert_eq!(workspace.read(cx).buffers.len(), 1);
-        assert_eq!(workspace.read(cx).active_buffer().document.display_name(), "hello.txt");
+        assert_eq!(
+            workspace.read(cx).active_buffer().document.display_name(),
+            "hello.txt"
+        );
     });
 }
 
@@ -232,7 +245,12 @@ fn tab_colors_are_saved_per_file(cx: &mut TestAppContext) {
     // A second window with the same storage picks the color back up.
     let (handle, workspace) = open_workspace(cx, &dir);
     open_file(cx, handle, &workspace, &file);
-    cx.update(|cx| assert_eq!(workspace.read(cx).active_buffer().color, Some(TabColor::Teal)));
+    cx.update(|cx| {
+        assert_eq!(
+            workspace.read(cx).active_buffer().color,
+            Some(TabColor::Teal)
+        )
+    });
 }
 
 #[gpui_kit::test]
@@ -240,7 +258,10 @@ fn dragging_a_tab_reorders_without_changing_the_active_one(cx: &mut TestAppConte
     let (handle, workspace) = open_workspace(cx, &test_dir("reorder"));
     press(cx, handle, "secondary-n");
     press(cx, handle, "secondary-n");
-    assert_eq!(tab_names(cx, &workspace), ["Untitled", "Untitled 2", "Untitled 3"]);
+    assert_eq!(
+        tab_names(cx, &workspace),
+        ["Untitled", "Untitled 2", "Untitled 3"]
+    );
 
     cx.update_window(handle, |_, window, cx| {
         workspace.update(cx, |workspace, cx| {
@@ -250,9 +271,15 @@ fn dragging_a_tab_reorders_without_changing_the_active_one(cx: &mut TestAppConte
     })
     .unwrap();
 
-    assert_eq!(tab_names(cx, &workspace), ["Untitled 2", "Untitled 3", "Untitled"]);
+    assert_eq!(
+        tab_names(cx, &workspace),
+        ["Untitled 2", "Untitled 3", "Untitled"]
+    );
     cx.update(|cx| {
-        assert_eq!(workspace.read(cx).active_buffer().document.display_name(), "Untitled 3");
+        assert_eq!(
+            workspace.read(cx).active_buffer().document.display_name(),
+            "Untitled 3"
+        );
     });
 }
 
@@ -295,17 +322,26 @@ fn toggle_sidebar_opens_the_active_files_folder(cx: &mut TestAppContext) {
     let (handle, workspace) = open_workspace(cx, &dir);
     open_file(cx, handle, &workspace, &dir.join("project/README.md"));
 
-    cx.update_window(handle, |_, window, cx| window.dispatch_action(Box::new(super::ToggleSidebar), cx)).unwrap();
+    cx.update_window(handle, |_, window, cx| {
+        window.dispatch_action(Box::new(super::ToggleSidebar), cx)
+    })
+    .unwrap();
     cx.run_until_parked();
 
     cx.update(|cx| {
         let workspace = workspace.read(cx);
         assert!(workspace.sidebar_open);
-        assert_eq!(workspace.sidebar.read(cx).root(), Some(dir.join("project").as_path()));
+        assert_eq!(
+            workspace.sidebar.read(cx).root(),
+            Some(dir.join("project").as_path())
+        );
     });
     assert_eq!(sidebar_labels(cx, &workspace), ["src", "README.md"]);
 
-    cx.update_window(handle, |_, window, cx| window.dispatch_action(Box::new(super::ToggleSidebar), cx)).unwrap();
+    cx.update_window(handle, |_, window, cx| {
+        window.dispatch_action(Box::new(super::ToggleSidebar), cx)
+    })
+    .unwrap();
     cx.run_until_parked();
     cx.update(|cx| assert!(!workspace.read(cx).sidebar_open));
 }
@@ -322,8 +358,16 @@ fn navigating_up_keeps_the_previous_folder_expanded(cx: &mut TestAppContext) {
         sidebar.update(cx, |sidebar, cx| sidebar.navigate_to(dir.clone(), cx));
     });
 
-    cx.update(|cx| assert_eq!(workspace.read(cx).sidebar.read(cx).root(), Some(dir.as_path())));
-    assert_eq!(sidebar_labels(cx, &workspace), ["config", "project", "src", "main.rs", "README.md"]);
+    cx.update(|cx| {
+        assert_eq!(
+            workspace.read(cx).sidebar.read(cx).root(),
+            Some(dir.as_path())
+        )
+    });
+    assert_eq!(
+        sidebar_labels(cx, &workspace),
+        ["config", "project", "src", "main.rs", "README.md"]
+    );
 }
 
 fn theme_name(cx: &mut TestAppContext) -> String {
@@ -355,7 +399,9 @@ fn theme_and_font_settings_apply_and_persist(cx: &mut TestAppContext) {
     let settings = Storage::in_dir(&dir).load_settings();
     assert_eq!(settings.theme.as_deref(), Some("Gruvbox Light"));
     cx.update(|cx| {
-        workspace.update(cx, |workspace, cx| workspace.update_appearance(cx, |settings| settings.theme = None))
+        workspace.update(cx, |workspace, cx| {
+            workspace.update_appearance(cx, |settings| settings.theme = None)
+        })
     });
     assert_eq!(theme_name(cx), "Slate Dark");
     let (_, _) = open_workspace(cx, &dir);
@@ -378,8 +424,10 @@ fn ctrl_comma_opens_settings_and_escape_closes_them(cx: &mut TestAppContext) {
 
 fn settle(cx: &mut TestAppContext, handle: AnyWindowHandle) {
     for _ in 0..10 {
-        cx.executor().advance_clock(std::time::Duration::from_millis(50));
-        cx.update_window(handle, |_, window, cx| window.render_frame(cx)).unwrap();
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(50));
+        cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+            .unwrap();
     }
 }
 
@@ -403,7 +451,13 @@ fn with_a_font_list_open_the_first_x_click_closes_the_list(cx: &mut TestAppConte
     press(cx, handle, "secondary-,");
     settle(cx, handle);
     cx.update_window(handle, |_, window, cx| {
-        let picker = workspace.read(cx).font_pickers.as_ref().unwrap().editor.clone();
+        let picker = workspace
+            .read(cx)
+            .font_pickers
+            .as_ref()
+            .unwrap()
+            .editor
+            .clone();
         picker.update(cx, |picker, cx| picker.focus(window, cx));
     })
     .unwrap();
@@ -424,7 +478,10 @@ fn switching_themes_changes_syntax_and_palette_colors(cx: &mut TestAppContext) {
     let snapshot = |cx: &mut TestAppContext| {
         cx.update(|cx| {
             let theme = Theme::global(cx);
-            let keyword = theme.highlight_theme.style("keyword").and_then(|style| style.color);
+            let keyword = theme
+                .highlight_theme
+                .style("keyword")
+                .and_then(|style| style.color);
             (theme.highlight_theme.name.clone(), keyword, theme.red)
         })
     };

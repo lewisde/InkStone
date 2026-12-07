@@ -40,7 +40,13 @@ impl Workspace {
     /// Opens `path` in a tab, or switches to it if it's already open. A folder
     /// opens in the sidebar. With `missing_ok`, a path that doesn't exist yet
     /// opens as an empty file that Save will create.
-    pub fn open_path(&mut self, path: PathBuf, missing_ok: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_path(
+        &mut self,
+        path: PathBuf,
+        missing_ok: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let path = std::path::absolute(&path).unwrap_or(path);
         if path.is_dir() {
             self.show_folder(path, cx);
@@ -67,13 +73,22 @@ impl Workspace {
                     };
                     workspace.show_file(path, empty, window, cx)
                 }
-                Err(err) => notify_error(format!("Couldn't open {}: {err}", path.display()), window, cx),
+                Err(err) => notify_error(
+                    format!("Couldn't open {}: {err}", path.display()),
+                    window,
+                    cx,
+                ),
             });
         })
         .detach();
     }
 
-    pub(super) fn focus_open_path(&mut self, path: &std::path::Path, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn focus_open_path(
+        &mut self,
+        path: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let open = self
             .buffers
             .iter()
@@ -84,7 +99,13 @@ impl Workspace {
         open.is_some()
     }
 
-    fn show_file(&mut self, path: PathBuf, loaded: Loaded, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_file(
+        &mut self,
+        path: PathBuf,
+        loaded: Loaded,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Loaded {
             text,
             line_ending,
@@ -171,7 +192,9 @@ impl Workspace {
 
         cx.spawn_in(window, async move |this, cx| match picked.await {
             Ok(Ok(Some(path))) => {
-                _ = this.update_in(cx, |workspace, window, cx| workspace.write(id, path, after, window, cx));
+                _ = this.update_in(cx, |workspace, window, cx| {
+                    workspace.write(id, path, after, window, cx)
+                });
             }
             Ok(Err(err)) => {
                 _ = this.update_in(cx, |_, window, cx| {
@@ -204,7 +227,9 @@ impl Workspace {
         let text = buffer.editor.read(cx).value();
         let write = cx.background_spawn({
             let path = path.clone();
-            async move { document::write_text(&path, &text, line_ending).map(|()| document::modified(&path)) }
+            async move {
+                document::write_text(&path, &text, line_ending).map(|()| document::modified(&path))
+            }
         });
 
         cx.spawn_in(window, async move |this, cx| {
@@ -221,7 +246,11 @@ impl Workspace {
                         buffer.disk_conflict = false;
                         workspace.finish_save(id, path, revision, after, window, cx)
                     }
-                    Err(err) => notify_error(format!("Couldn't save {}: {err}", path.display()), window, cx),
+                    Err(err) => notify_error(
+                        format!("Couldn't save {}: {err}", path.display()),
+                        window,
+                        cx,
+                    ),
                 }
             });
         })

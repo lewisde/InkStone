@@ -1,15 +1,17 @@
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
 use gpui_kit::component::input::{Replace, Search};
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, IndexPath, Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, IconName, IndexPath, Sizable as _, WindowExt as _, h_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::color_swatches::{EditColor, ToggleColorSwatches};
 use super::compare::CompareWithDisk;
 use super::editing::{
-    DuplicateLine, JoinLines, LowerCase, MoveLineDown, MoveLineUp, ResetZoom, SortLines, TitleCase, ToggleComment, UpperCase,
-    ZoomIn, ZoomOut,
+    DuplicateLine, JoinLines, LowerCase, MoveLineDown, MoveLineUp, ResetZoom, SortLines, TitleCase,
+    ToggleComment, UpperCase, ZoomIn, ZoomOut,
 };
 use super::find_in_files::FindInFiles;
 use super::go_to_line::GoToLine;
@@ -18,8 +20,9 @@ use super::preview::TogglePreview;
 use super::quick_open::QuickOpen;
 use super::tab_menu::{CopyPath, RevealInFileManager};
 use super::{
-    CloseTab, ReopenClosedTab, FindNext, FindPrevious, KEY_CONTEXT, NewFile, NextTab, Open, OpenFolder, OpenSettings, PreviousTab,
-    Quit, Save, SaveAs, ToggleSidebar, ToggleWhitespace, ToggleWordWrap, Workspace, Build,
+    Build, CloseTab, FindNext, FindPrevious, KEY_CONTEXT, NewFile, NextTab, Open, OpenFolder,
+    OpenSettings, PreviousTab, Quit, ReopenClosedTab, Save, SaveAs, ToggleSidebar,
+    ToggleWhitespace, ToggleWordWrap, Workspace,
 };
 
 actions!(slate, [ToggleCommandPalette]);
@@ -27,7 +30,11 @@ actions!(slate, [ToggleCommandPalette]);
 const PALETTE_WIDTH: f32 = 520.;
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("secondary-shift-p", ToggleCommandPalette, Some(KEY_CONTEXT))]);
+    cx.bind_keys([KeyBinding::new(
+        "secondary-shift-p",
+        ToggleCommandPalette,
+        Some(KEY_CONTEXT),
+    )]);
 }
 
 /// One palette entry: a label and the workspace action it runs.
@@ -48,7 +55,11 @@ const fn command(label: &'static str, action: fn() -> Box<dyn Action>) -> Palett
     }
 }
 
-const fn toggle(label: &'static str, action: fn() -> Box<dyn Action>, checked: fn(&Workspace) -> bool) -> PaletteCommand {
+const fn toggle(
+    label: &'static str,
+    action: fn() -> Box<dyn Action>,
+    checked: fn(&Workspace) -> bool,
+) -> PaletteCommand {
     PaletteCommand {
         label,
         keywords: &[],
@@ -75,10 +86,16 @@ static GROUPS: &[(&str, &[PaletteCommand])] = &[
             command("Save", || Box::new(Save)),
             command("Save As...", || Box::new(SaveAs)),
             command("Close Tab", || Box::new(CloseTab)),
-            command("Reopen Closed Tab", || Box::new(ReopenClosedTab)).keywords(&["undo close", "restore"]),
+            command("Reopen Closed Tab", || Box::new(ReopenClosedTab))
+                .keywords(&["undo close", "restore"]),
             command("Copy File Path", || Box::new(CopyPath)).keywords(&["clipboard"]),
-            command("Reveal in File Manager", || Box::new(RevealInFileManager)).keywords(&["show", "folder", "open folder"]),
-            command("Compare with Disk", || Box::new(CompareWithDisk)).keywords(&["diff", "changes", "unsaved"]),
+            command("Reveal in File Manager", || Box::new(RevealInFileManager)).keywords(&[
+                "show",
+                "folder",
+                "open folder",
+            ]),
+            command("Compare with Disk", || Box::new(CompareWithDisk))
+                .keywords(&["diff", "changes", "unsaved"]),
             command("Quit", || Box::new(Quit)).keywords(&["exit"]),
         ],
     ),
@@ -93,14 +110,20 @@ static GROUPS: &[(&str, &[PaletteCommand])] = &[
             command("Join Lines", || Box::new(JoinLines)).keywords(&["merge", "combine"]),
             command("Transform to Uppercase", || Box::new(UpperCase)).keywords(&["case", "caps"]),
             command("Transform to Lowercase", || Box::new(LowerCase)).keywords(&["case"]),
-            command("Transform to Title Case", || Box::new(TitleCase)).keywords(&["case", "capitalize"]),
-            command("Edit Color...", || Box::new(EditColor)).keywords(&["picker", "swatch", "hex", "rgb", "hsl"]),
+            command("Transform to Title Case", || Box::new(TitleCase))
+                .keywords(&["case", "capitalize"]),
+            command("Edit Color...", || Box::new(EditColor))
+                .keywords(&["picker", "swatch", "hex", "rgb", "hsl"]),
         ],
     ),
     (
         "Go",
         &[
-            command("Quick Open...", || Box::new(QuickOpen)).keywords(&["file", "fuzzy", "find file"]),
+            command("Quick Open...", || Box::new(QuickOpen)).keywords(&[
+                "file",
+                "fuzzy",
+                "find file",
+            ]),
             command("Go to Line...", || Box::new(GoToLine)).keywords(&["jump", "line number"]),
         ],
     ),
@@ -109,7 +132,8 @@ static GROUPS: &[(&str, &[PaletteCommand])] = &[
         &[
             command("Find", || Box::new(Search)).keywords(&["search"]),
             command("Find and Replace", || Box::new(Replace)).keywords(&["search"]),
-            command("Find in Files...", || Box::new(FindInFiles)).keywords(&["search", "grep", "folder", "project"]),
+            command("Find in Files...", || Box::new(FindInFiles))
+                .keywords(&["search", "grep", "folder", "project"]),
             command("Find Next", || Box::new(FindNext)),
             command("Find Previous", || Box::new(FindPrevious)),
         ],
@@ -117,17 +141,45 @@ static GROUPS: &[(&str, &[PaletteCommand])] = &[
     (
         "View",
         &[
-            command("Build", || Box::new(Build)).keywords(&["compile", "run build", "cargo", "make", "npm"]),
-            toggle("Toggle Sidebar", || Box::new(ToggleSidebar), |ws| ws.sidebar_open)
-                .keywords(&["files", "tree", "explorer"]),
-            toggle("Toggle Word Wrap", || Box::new(ToggleWordWrap), |ws| ws.settings.word_wrap),
-            toggle("Toggle Whitespace", || Box::new(ToggleWhitespace), |ws| ws.show_whitespace),
-            toggle("Toggle Minimap", || Box::new(ToggleMinimap), |ws| ws.settings.show_minimap),
-            toggle("Toggle Color Swatches", || Box::new(ToggleColorSwatches), |ws| ws.settings.color_swatches)
-                .keywords(&["color picker"]),
-            toggle("Toggle Markdown Preview", || Box::new(TogglePreview), |ws| {
-                ws.active_buffer().preview.is_some()
-            }),
+            command("Build", || Box::new(Build)).keywords(&[
+                "compile",
+                "run build",
+                "cargo",
+                "make",
+                "npm",
+            ]),
+            toggle(
+                "Toggle Sidebar",
+                || Box::new(ToggleSidebar),
+                |ws| ws.sidebar_open,
+            )
+            .keywords(&["files", "tree", "explorer"]),
+            toggle(
+                "Toggle Word Wrap",
+                || Box::new(ToggleWordWrap),
+                |ws| ws.settings.word_wrap,
+            ),
+            toggle(
+                "Toggle Whitespace",
+                || Box::new(ToggleWhitespace),
+                |ws| ws.show_whitespace,
+            ),
+            toggle(
+                "Toggle Minimap",
+                || Box::new(ToggleMinimap),
+                |ws| ws.settings.show_minimap,
+            ),
+            toggle(
+                "Toggle Color Swatches",
+                || Box::new(ToggleColorSwatches),
+                |ws| ws.settings.color_swatches,
+            )
+            .keywords(&["color picker"]),
+            toggle(
+                "Toggle Markdown Preview",
+                || Box::new(TogglePreview),
+                |ws| ws.active_buffer().preview.is_some(),
+            ),
             command("Zoom In", || Box::new(ZoomIn)).keywords(&["font", "bigger"]),
             command("Zoom Out", || Box::new(ZoomOut)).keywords(&["font", "smaller"]),
             command("Reset Zoom", || Box::new(ResetZoom)).keywords(&["font"]),
@@ -137,12 +189,22 @@ static GROUPS: &[(&str, &[PaletteCommand])] = &[
     ),
     (
         "Preferences",
-        &[command("Settings", || Box::new(OpenSettings)).keywords(&["preferences", "theme", "font", "options"])],
+        &[command("Settings", || Box::new(OpenSettings)).keywords(&[
+            "preferences",
+            "theme",
+            "font",
+            "options",
+        ])],
     ),
 ];
 
 impl Workspace {
-    pub(super) fn toggle_command_palette(&mut self, _: &ToggleCommandPalette, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_command_palette(
+        &mut self,
+        _: &ToggleCommandPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_dialog(cx) {
             return;
         }
@@ -165,8 +227,16 @@ impl Workspace {
 
     /// Closes the palette, puts focus back on the editor, and runs the command
     /// there, where the workspace's action handlers can see it.
-    fn run_palette_command(&mut self, index: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(command) = GROUPS.get(index.section).and_then(|(_, items)| items.get(index.row)) else {
+    fn run_palette_command(
+        &mut self,
+        index: IndexPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(command) = GROUPS
+            .get(index.section)
+            .and_then(|(_, items)| items.get(index.row))
+        else {
             return;
         };
         window.close_dialog(cx);
@@ -195,12 +265,19 @@ fn render_palette(state: &Entity<CommandState>, this: WeakEntity<Workspace>) -> 
 
     let confirm = this.clone();
     palette.on_confirm(move |index, window, cx| {
-        _ = confirm.update(cx, |workspace, cx| workspace.run_palette_command(index, window, cx));
+        _ = confirm.update(cx, |workspace, cx| {
+            workspace.run_palette_command(index, window, cx)
+        });
     })
 }
 
 /// The label, a check for toggles that are on, and the command's shortcut.
-fn render_row(command: &PaletteCommand, this: &WeakEntity<Workspace>, window: &mut Window, cx: &mut App) -> AnyElement {
+fn render_row(
+    command: &PaletteCommand,
+    this: &WeakEntity<Workspace>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let on = command
         .checked
         .zip(this.upgrade())
@@ -215,7 +292,11 @@ fn render_row(command: &PaletteCommand, this: &WeakEntity<Workspace>, window: &m
         .items_center()
         .child(div().flex_1().min_w_0().truncate().child(command.label))
         .when(on, |row| {
-            row.child(Icon::new(IconName::Check).xsmall().text_color(cx.theme().muted_foreground))
+            row.child(
+                Icon::new(IconName::Check)
+                    .xsmall()
+                    .text_color(cx.theme().muted_foreground),
+            )
         })
         .children(binding)
         .into_any_element()

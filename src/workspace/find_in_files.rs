@@ -9,8 +9,8 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme as _, IndexPath, WindowExt as _, h_flex};
 use gpui_kit::*;
 
-use super::buffer::BufferId;
 use super::Workspace;
+use super::buffer::BufferId;
 use crate::file_index;
 use crate::file_search::{self, Match};
 
@@ -62,12 +62,20 @@ impl FindInFilesState {
 }
 
 impl Workspace {
-    pub(super) fn find_in_files(&mut self, _: &FindInFiles, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn find_in_files(
+        &mut self,
+        _: &FindInFiles,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_dialog(cx) {
             return;
         }
         let Some(root) = self.quick_open_root(cx) else {
-            window.push_notification(Notification::info("Open a folder or a file to search its files."), cx);
+            window.push_notification(
+                Notification::info("Open a folder or a file to search its files."),
+                cx,
+            );
             return;
         };
 
@@ -97,7 +105,9 @@ impl Workspace {
                     return;
                 }
                 state.files = Arc::new(files);
-                state.command.update(cx, |command, cx| command.set_loading(false, window, cx));
+                state
+                    .command
+                    .update(cx, |command, cx| command.set_loading(false, window, cx));
                 // Typed while the folder was still being listed.
                 let query = state.query.clone();
                 workspace.search_files(query, window, cx);
@@ -113,9 +123,13 @@ impl Workspace {
                 .p_0()
                 .w(px(DIALOG_WIDTH))
                 .margin_top(px(72.))
-                .content(move |content, _, cx| content.child(render_find_in_files(&command, this.clone(), cx)))
+                .content(move |content, _, cx| {
+                    content.child(render_find_in_files(&command, this.clone(), cx))
+                })
         });
-        self.find_in_files.command.update(cx, |command, cx| command.focus(window, cx));
+        self.find_in_files
+            .command
+            .update(cx, |command, cx| command.focus(window, cx));
     }
 
     /// Starts a search for `query` after a short pause, replacing any search still running.
@@ -130,8 +144,14 @@ impl Workspace {
             return;
         }
 
-        let (root, files, current) = (state.root.clone(), state.files.clone(), state.generation.clone());
-        state.command.update(cx, |command, cx| command.set_loading(true, window, cx));
+        let (root, files, current) = (
+            state.root.clone(),
+            state.files.clone(),
+            state.generation.clone(),
+        );
+        state
+            .command
+            .update(cx, |command, cx| command.set_loading(true, window, cx));
         state._search = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(DEBOUNCE).await;
             let found = cx
@@ -147,13 +167,20 @@ impl Workspace {
                     return;
                 }
                 state.matches = found;
-                state.command.update(cx, |command, cx| command.set_loading(false, window, cx));
+                state
+                    .command
+                    .update(cx, |command, cx| command.set_loading(false, window, cx));
                 cx.notify();
             });
         }));
     }
 
-    fn confirm_find_in_files(&mut self, index: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
+    fn confirm_find_in_files(
+        &mut self,
+        index: IndexPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(found) = self.find_in_files.matches.get(index.row) else {
             return;
         };
@@ -164,7 +191,13 @@ impl Workspace {
     }
 
     /// Opens `path` with the cursor at `position`, waiting for the file to load if it isn't open yet.
-    fn open_at(&mut self, path: PathBuf, position: Position, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_at(
+        &mut self,
+        path: PathBuf,
+        position: Position,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let path = std::path::absolute(&path).unwrap_or(path);
         if self.focus_open_path(&path, window, cx) {
             let id = self.active_buffer().id;
@@ -176,26 +209,45 @@ impl Workspace {
     }
 
     /// Called once a file has opened in tab `id`: moves to the match that opened it.
-    pub(super) fn finish_pending_jump(&mut self, id: BufferId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn finish_pending_jump(
+        &mut self,
+        id: BufferId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some((path, position)) = self.pending_jump.take() else {
             return;
         };
-        let opened = self.buffers.iter().find(|buffer| buffer.id == id).and_then(|buffer| buffer.document.path());
+        let opened = self
+            .buffers
+            .iter()
+            .find(|buffer| buffer.id == id)
+            .and_then(|buffer| buffer.document.path());
         if opened == Some(path.as_path()) {
             self.move_cursor(id, position, window, cx);
         }
     }
 
-    fn move_cursor(&mut self, id: BufferId, position: Position, window: &mut Window, cx: &mut Context<Self>) {
+    fn move_cursor(
+        &mut self,
+        id: BufferId,
+        position: Position,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(buffer) = self.buffer_mut(id) {
-            buffer
-                .editor
-                .update(cx, |state, cx| state.set_cursor_position(position, window, cx));
+            buffer.editor.update(cx, |state, cx| {
+                state.set_cursor_position(position, window, cx)
+            });
         }
     }
 }
 
-fn render_find_in_files(state: &Entity<CommandState>, this: WeakEntity<Workspace>, cx: &App) -> Command {
+fn render_find_in_files(
+    state: &Entity<CommandState>,
+    this: WeakEntity<Workspace>,
+    cx: &App,
+) -> Command {
     let (matches, query) = this
         .upgrade()
         .map(|workspace| {
@@ -205,23 +257,31 @@ fn render_find_in_files(state: &Entity<CommandState>, this: WeakEntity<Workspace
         .unwrap_or_default();
     let items = matches.into_iter().map(|found| {
         let location = format!("{}:{}", found.file, found.line + 1);
-        CommandItem::new().label(location.clone()).child(move |_, cx| {
-            h_flex()
-                .w_full()
-                .gap_3()
-                .items_center()
-                .child(div().flex_1().min_w_0().truncate().child(found.preview.clone()))
-                .child(
-                    div()
-                        .flex_none()
-                        .max_w(px(DIALOG_WIDTH * 0.4))
-                        .truncate()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(location.clone()),
-                )
-                .into_any_element()
-        })
+        CommandItem::new()
+            .label(location.clone())
+            .child(move |_, cx| {
+                h_flex()
+                    .w_full()
+                    .gap_3()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(found.preview.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(px(DIALOG_WIDTH * 0.4))
+                            .truncate()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(location.clone()),
+                    )
+                    .into_any_element()
+            })
     });
 
     let (on_query, confirm) = (this.clone(), this);
@@ -250,6 +310,8 @@ fn render_find_in_files(state: &Entity<CommandState>, this: WeakEntity<Workspace
             _ = on_query.update(cx, |workspace, cx| workspace.search_files(text, window, cx));
         })
         .on_confirm(move |index, window, cx| {
-            _ = confirm.update(cx, |workspace, cx| workspace.confirm_find_in_files(index, window, cx));
+            _ = confirm.update(cx, |workspace, cx| {
+                workspace.confirm_find_in_files(index, window, cx)
+            });
         })
 }

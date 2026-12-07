@@ -24,7 +24,11 @@ impl LineEnding {
     pub fn detect(text: &str) -> Self {
         let crlf = text.matches("\r\n").count();
         let lf = text.matches('\n').count() - crlf;
-        if crlf > 0 && crlf >= lf { Self::Crlf } else { Self::Lf }
+        if crlf > 0 && crlf >= lf {
+            Self::Crlf
+        } else {
+            Self::Lf
+        }
     }
 
     pub fn label(self) -> &'static str {
@@ -45,7 +49,11 @@ impl LineEnding {
 
 /// Turns every `\r\n` into `\n`, so the editor only ever sees one kind of break.
 pub fn normalize(text: String) -> String {
-    if text.contains("\r\n") { text.replace("\r\n", "\n") } else { text }
+    if text.contains("\r\n") {
+        text.replace("\r\n", "\n")
+    } else {
+        text
+    }
 }
 
 /// What the Tab key inserts: a tab character, or `width` spaces. A tab also
@@ -166,19 +174,43 @@ mod tests {
     #[test]
     fn detects_tabs_and_space_widths() {
         let tabs = "fn a() {\n\tlet x = 1;\n\tif x {\n\t\ty();\n\t}\n}\n";
-        assert_eq!(detect(tabs), Some(Indent { hard_tabs: true, width: 4 }));
+        assert_eq!(
+            detect(tabs),
+            Some(Indent {
+                hard_tabs: true,
+                width: 4
+            })
+        );
 
         let two = "a:\n  b:\n    c: 1\n  d: 2\n";
-        assert_eq!(detect(two), Some(Indent { hard_tabs: false, width: 2 }));
+        assert_eq!(
+            detect(two),
+            Some(Indent {
+                hard_tabs: false,
+                width: 2
+            })
+        );
 
         let four = "def a():\n    if b:\n        c()\n    return\n";
-        assert_eq!(detect(four), Some(Indent { hard_tabs: false, width: 4 }));
+        assert_eq!(
+            detect(four),
+            Some(Indent {
+                hard_tabs: false,
+                width: 4
+            })
+        );
     }
 
     #[test]
     fn block_comment_stars_dont_make_one_space_indents() {
         let text = "/**\n * Docs.\n */\nfn a() {\n    b();\n}\n";
-        assert_eq!(detect(text), Some(Indent { hard_tabs: false, width: 4 }));
+        assert_eq!(
+            detect(text),
+            Some(Indent {
+                hard_tabs: false,
+                width: 4
+            })
+        );
     }
 
     #[test]
@@ -192,12 +224,18 @@ mod tests {
         // Tabs don't encode a width, so the preference supplies it.
         assert_eq!(
             Indent::detect_with("\tone\n\ttwo\n", 2),
-            Some(Indent { hard_tabs: true, width: 2 })
+            Some(Indent {
+                hard_tabs: true,
+                width: 2
+            })
         );
         // A file's own space indentation still wins.
         assert_eq!(
             Indent::detect_with("a:\n  b: 1\n", 8),
-            Some(Indent { hard_tabs: false, width: 2 })
+            Some(Indent {
+                hard_tabs: false,
+                width: 2
+            })
         );
         // Widths are kept inside the range the UI offers.
         assert_eq!(Indent::spaces(0).width, MIN_INDENT_WIDTH);

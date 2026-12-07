@@ -3,9 +3,13 @@ use std::time::Duration;
 use gpui_kit::assets::IconName as CatalogIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{
-    EditorState, Escape, IndentInline, Input, InputEvent, InputState, OutdentInline, Replace, Search,
+    EditorState, Escape, IndentInline, Input, InputEvent, InputState, OutdentInline, Replace,
+    Search,
 };
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, IconName, Selectable as _, Sizable as _, h_flex,
+    v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -52,19 +56,28 @@ impl FindBar {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> (Self, Vec<Subscription>) {
         let query = cx.new(|cx| InputState::new(window, cx).placeholder("Find"));
         let replacement = cx.new(|cx| InputState::new(window, cx).placeholder("Replace"));
-        let subscriptions = vec![
-            cx.subscribe_in(&query, window, |this, _, event: &InputEvent, window, cx| match event {
-                InputEvent::Change => this.run_search(window, cx),
-                InputEvent::PressEnter { shift: true, .. } => this.step_match(false, window, cx),
-                InputEvent::PressEnter { .. } => this.step_match(true, window, cx),
-                _ => {}
-            }),
-            cx.subscribe_in(&replacement, window, |this, _, event: &InputEvent, window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
-                    this.replace_next(&ReplaceNext, window, cx);
-                }
-            }),
-        ];
+        let subscriptions =
+            vec![
+                cx.subscribe_in(&query, window, |this, _, event: &InputEvent, window, cx| {
+                    match event {
+                        InputEvent::Change => this.run_search(window, cx),
+                        InputEvent::PressEnter { shift: true, .. } => {
+                            this.step_match(false, window, cx)
+                        }
+                        InputEvent::PressEnter { .. } => this.step_match(true, window, cx),
+                        _ => {}
+                    }
+                }),
+                cx.subscribe_in(
+                    &replacement,
+                    window,
+                    |this, _, event: &InputEvent, window, cx| {
+                        if let InputEvent::PressEnter { .. } = event {
+                            this.replace_next(&ReplaceNext, window, cx);
+                        }
+                    },
+                ),
+            ];
         let bar = Self {
             open: false,
             replace_mode: false,
@@ -83,7 +96,12 @@ impl Workspace {
         self.open_find(false, window, cx);
     }
 
-    pub(super) fn find_replace(&mut self, _: &Replace, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn find_replace(
+        &mut self,
+        _: &Replace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.open_find(true, window, cx);
     }
 
@@ -91,7 +109,12 @@ impl Workspace {
     fn open_find(&mut self, replace_mode: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.find.open = true;
         self.find.replace_mode = replace_mode;
-        let selected = self.active_buffer().editor.read(cx).selected_text().to_string();
+        let selected = self
+            .active_buffer()
+            .editor
+            .read(cx)
+            .selected_text()
+            .to_string();
         let seed = (!selected.is_empty() && !selected.contains('\n')).then_some(selected);
         self.find.query.update(cx, |input, cx| {
             if let Some(seed) = seed {
@@ -151,7 +174,9 @@ impl Workspace {
         if let Some(id) = self.find.searched.take()
             && let Some(index) = self.index_of(id)
         {
-            self.buffers[index].editor.update(cx, |state, cx| state.close_search(cx));
+            self.buffers[index]
+                .editor
+                .update(cx, |state, cx| state.close_search(cx));
         }
     }
 
@@ -201,7 +226,12 @@ impl Workspace {
         self.step_or_open(true, window, cx);
     }
 
-    pub(super) fn find_previous(&mut self, _: &FindPrevious, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn find_previous(
+        &mut self,
+        _: &FindPrevious,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.step_or_open(false, window, cx);
     }
 
@@ -236,7 +266,12 @@ impl Workspace {
         });
     }
 
-    fn toggle_case_sensitive(&mut self, _: &ToggleCaseSensitive, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_case_sensitive(
+        &mut self,
+        _: &ToggleCaseSensitive,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.find.case_sensitive = !self.find.case_sensitive;
         self.run_search(window, cx);
     }
@@ -258,7 +293,11 @@ impl Workspace {
             return;
         }
         let in_query = self.find.query.read(cx).focus_handle(cx).is_focused(window);
-        let field = if in_query { &self.find.replacement } else { &self.find.query };
+        let field = if in_query {
+            &self.find.replacement
+        } else {
+            &self.find.query
+        };
         field.update(cx, |input, cx| input.focus(window, cx));
     }
 
@@ -267,7 +306,12 @@ impl Workspace {
         if self.find.query.read(cx).value().is_empty() {
             return None;
         }
-        let matcher = &self.active_buffer().editor.read(cx).search_session().matcher;
+        let matcher = &self
+            .active_buffer()
+            .editor
+            .read(cx)
+            .search_session()
+            .matcher;
         Some(match matcher.current() {
             Some(index) => format!("{} of {}", index + 1, matcher.len()),
             None => "No results".into(),
@@ -279,7 +323,13 @@ impl Workspace {
             return None;
         }
         let theme = cx.theme();
-        let has_matches = !self.active_buffer().editor.read(cx).search_session().matcher.is_empty();
+        let has_matches = !self
+            .active_buffer()
+            .editor
+            .read(cx)
+            .search_session()
+            .matcher
+            .is_empty();
         let no_results = self.match_label(cx).filter(|_| !has_matches).is_some();
         let label = self.match_label(cx).unwrap_or_default();
         let replace_mode = self.find.replace_mode;
@@ -289,8 +339,14 @@ impl Workspace {
             .key_context(FIND_CONTEXT)
             .on_action(cx.listener(Self::toggle_case_sensitive))
             .on_action(cx.listener(Self::replace_all))
-            .on_action(cx.listener(|this, _: &IndentInline, window, cx| this.cycle_find_focus(window, cx)))
-            .on_action(cx.listener(|this, _: &OutdentInline, window, cx| this.cycle_find_focus(window, cx)))
+            .on_action(
+                cx.listener(|this, _: &IndentInline, window, cx| this.cycle_find_focus(window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &OutdentInline, window, cx| {
+                    this.cycle_find_focus(window, cx)
+                }),
+            )
             .w_full()
             .gap_1p5()
             .px_2()
@@ -306,16 +362,26 @@ impl Workspace {
                         Button::new("find-toggle-replace")
                             .ghost()
                             .xsmall()
-                            .icon(if replace_mode { IconName::ChevronDown } else { IconName::ChevronRight })
+                            .icon(if replace_mode {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronRight
+                            })
                             .accessibility_label("Toggle Replace")
                             .tooltip_with_action("Toggle Replace", &Replace, Some(KEY_CONTEXT))
-                            .on_click(cx.listener(|this, _, window, cx| this.toggle_replace_mode(window, cx))),
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_replace_mode(window, cx)
+                            })),
                     )
                     .child(
                         div().w(px(QUERY_WIDTH)).min_w_0().flex_shrink(1.).child(
                             Input::new(&self.find.query)
                                 .small()
-                                .prefix(Icon::new(IconName::Search).xsmall().text_color(theme.muted_foreground))
+                                .prefix(
+                                    Icon::new(IconName::Search)
+                                        .xsmall()
+                                        .text_color(theme.muted_foreground),
+                                )
                                 .suffix(
                                     Button::new("find-case")
                                         .ghost()
@@ -324,9 +390,17 @@ impl Workspace {
                                         .icon(IconName::CaseSensitive)
                                         .selected(self.find.case_sensitive)
                                         .accessibility_label("Match Case")
-                                        .tooltip_with_action("Match Case", &ToggleCaseSensitive, Some(FIND_CONTEXT))
+                                        .tooltip_with_action(
+                                            "Match Case",
+                                            &ToggleCaseSensitive,
+                                            Some(FIND_CONTEXT),
+                                        )
                                         .on_click(cx.listener(|this, _, window, cx| {
-                                            this.toggle_case_sensitive(&ToggleCaseSensitive, window, cx)
+                                            this.toggle_case_sensitive(
+                                                &ToggleCaseSensitive,
+                                                window,
+                                                cx,
+                                            )
                                         })),
                                 ),
                         ),
@@ -338,7 +412,11 @@ impl Workspace {
                             .px_1()
                             .text_xs()
                             .whitespace_nowrap()
-                            .text_color(if no_results { theme.danger } else { theme.muted_foreground })
+                            .text_color(if no_results {
+                                theme.danger
+                            } else {
+                                theme.muted_foreground
+                            })
                             .child(label),
                     )
                     .child(
@@ -349,7 +427,9 @@ impl Workspace {
                             .disabled(!has_matches)
                             .accessibility_label("Previous Match")
                             .tooltip_with_action("Previous Match", &FindPrevious, Some(KEY_CONTEXT))
-                            .on_click(cx.listener(|this, _, window, cx| this.step_match(false, window, cx))),
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.step_match(false, window, cx)
+                            })),
                     )
                     .child(
                         Button::new("find-next")
@@ -359,7 +439,11 @@ impl Workspace {
                             .disabled(!has_matches)
                             .accessibility_label("Next Match")
                             .tooltip_with_action("Next Match", &FindNext, Some(KEY_CONTEXT))
-                            .on_click(cx.listener(|this, _, window, cx| this.step_match(true, window, cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| {
+                                    this.step_match(true, window, cx)
+                                }),
+                            ),
                     )
                     .child(div().flex_1())
                     .child(
@@ -369,7 +453,9 @@ impl Workspace {
                             .icon(IconName::Close)
                             .accessibility_label("Close Find")
                             .tooltip("Close (Escape)")
-                            .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_find(window, cx)),
+                            ),
                     ),
             )
             .when(replace_mode, |bar| {
@@ -451,7 +537,10 @@ fn jump_to_anchor(state: &mut EditorState, anchor: usize, cx: &mut Context<Edito
 fn select_current_match(editor: &Entity<EditorState>, _: &mut Window, cx: &mut App) {
     editor.update(cx, |state, cx| {
         let matcher = &state.search_session().matcher;
-        let Some(range) = matcher.current().and_then(|index| matcher.matched_ranges().get(index).cloned()) else {
+        let Some(range) = matcher
+            .current()
+            .and_then(|index| matcher.matched_ranges().get(index).cloned())
+        else {
             return;
         };
         state.set_selected_range(range, cx);

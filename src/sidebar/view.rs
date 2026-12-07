@@ -102,12 +102,13 @@ impl Sidebar {
                                 let go = this.clone();
                                 let dir = crumb.path.clone();
                                 menu = menu.item(
-                                    PopupMenuItem::new(display_path(&crumb.path, home.as_deref())).on_click(
-                                        move |_, _, cx| {
+                                    PopupMenuItem::new(display_path(&crumb.path, home.as_deref()))
+                                        .on_click(move |_, _, cx| {
                                             let dir = dir.clone();
-                                            _ = go.update(cx, |sidebar, cx| sidebar.navigate_to(dir, cx));
-                                        },
-                                    ),
+                                            _ = go.update(cx, |sidebar, cx| {
+                                                sidebar.navigate_to(dir, cx)
+                                            });
+                                        }),
                                 );
                             }
                             menu.scrollable(true)
@@ -190,13 +191,17 @@ impl Sidebar {
             let indent = px(INDENT) * entry.depth() as f32 + px(8.);
 
             let (icon, muted) = match &kind {
-                Some(RowKind::Folder(_)) if entry.is_expanded() => (Some(IconName::FolderOpen), false),
+                Some(RowKind::Folder(_)) if entry.is_expanded() => {
+                    (Some(IconName::FolderOpen), false)
+                }
                 Some(RowKind::Folder(_)) => (Some(IconName::FolderClosed), false),
                 Some(RowKind::File(_)) => (Some(IconName::File), false),
                 _ => (None, true),
             };
             let git_change = kind.as_ref().and_then(|kind| match kind {
-                RowKind::File(path) | RowKind::Folder(path) => sidebar.upgrade().and_then(|s| s.read(cx).git_change(path)),
+                RowKind::File(path) | RowKind::Folder(path) => {
+                    sidebar.upgrade().and_then(|s| s.read(cx).git_change(path))
+                }
                 RowKind::Placeholder => None,
             });
             let marker_color = git_change.map(|change| match change.marker {
@@ -214,11 +219,9 @@ impl Sidebar {
                 .items_center()
                 .text_sm()
                 .when(muted, |this| this.text_color(theme.muted_foreground))
-                .children(icon.map(|icon| {
-                    Icon::new(icon)
-                        .small()
-                        .text_color(theme.muted_foreground)
-                }))
+                .children(
+                    icon.map(|icon| Icon::new(icon).small().text_color(theme.muted_foreground)),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -232,28 +235,28 @@ impl Sidebar {
                         && let Some(stat) = change
                             .stat
                             .filter(|stat| stat.added > 0 || stat.removed > 0)
-                        {
-                            return h_flex()
-                                .flex_shrink_0()
-                                .gap_1()
-                                .text_xs()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .when(stat.added > 0, |row| {
-                                    row.child(
-                                        div()
-                                            .text_color(theme.success)
-                                            .child(format!("+{}", stat.added)),
-                                    )
-                                })
-                                .when(stat.removed > 0, |row| {
-                                    row.child(
-                                        div()
-                                            .text_color(theme.danger)
-                                            .child(format!("-{}", stat.removed)),
-                                    )
-                                })
-                                .into_any_element();
-                        }
+                    {
+                        return h_flex()
+                            .flex_shrink_0()
+                            .gap_1()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .when(stat.added > 0, |row| {
+                                row.child(
+                                    div()
+                                        .text_color(theme.success)
+                                        .child(format!("+{}", stat.added)),
+                                )
+                            })
+                            .when(stat.removed > 0, |row| {
+                                row.child(
+                                    div()
+                                        .text_color(theme.danger)
+                                        .child(format!("-{}", stat.removed)),
+                                )
+                            })
+                            .into_any_element();
+                    }
                     div()
                         .flex_shrink_0()
                         .text_xs()
@@ -271,10 +274,12 @@ impl Sidebar {
                         .context_menu(move |menu, _, _| {
                             let go = go.clone();
                             let dir = dir.clone();
-                            menu.item(PopupMenuItem::new("Open as Root").on_click(move |_, _, cx| {
-                                let dir = dir.clone();
-                                _ = go.update(cx, |sidebar, cx| sidebar.navigate_to(dir, cx));
-                            }))
+                            menu.item(PopupMenuItem::new("Open as Root").on_click(
+                                move |_, _, cx| {
+                                    let dir = dir.clone();
+                                    _ = go.update(cx, |sidebar, cx| sidebar.navigate_to(dir, cx));
+                                },
+                            ))
                         })
                         .into_any_element()
                 }

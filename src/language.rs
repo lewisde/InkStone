@@ -29,9 +29,8 @@ impl Language {
     pub fn comment(&self) -> Option<Comment> {
         Some(match self.id {
             "bash" | "make" | "python" | "ruby" | "toml" | "yaml" => Comment::Line("#"),
-            "c" | "cpp" | "go" | "java" | "javascript" | "php" | "rust" | "tsx" | "typescript" | "zig" => {
-                Comment::Line("//")
-            }
+            "c" | "cpp" | "go" | "java" | "javascript" | "php" | "rust" | "tsx" | "typescript"
+            | "zig" => Comment::Line("//"),
             "lua" | "sql" => Comment::Line("--"),
             "css" => Comment::Block("/*", "*/"),
             "html" | "markdown" => Comment::Block("<!--", "-->"),

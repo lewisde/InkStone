@@ -28,7 +28,13 @@ pub fn suggest(text: &str, cursor: usize, others: &[String]) -> Option<String> {
         .filter(|&(start, word)| start != prefix_start && completes(word))
         .min_by_key(|&(start, _)| start.abs_diff(cursor))
         .map(|(_, word)| word)
-        .or_else(|| others.iter().find_map(|other| words(other).map(|(_, word)| word).find(|word| completes(word))))?;
+        .or_else(|| {
+            others.iter().find_map(|other| {
+                words(other)
+                    .map(|(_, word)| word)
+                    .find(|word| completes(word))
+            })
+        })?;
     Some(word[prefix.len()..].to_string())
 }
 
@@ -72,12 +78,18 @@ mod tests {
     fn picks_the_closest_match() {
         let text = "counter_far\n\n\n\ncounter_near cou|";
         assert_eq!(at_bar(text).as_deref(), Some("nter_near"));
-        assert_eq!(at_bar("cou| counter_after\n\n\n\ncounter_far").as_deref(), Some("nter_after"));
+        assert_eq!(
+            at_bar("cou| counter_after\n\n\n\ncounter_far").as_deref(),
+            Some("nter_after")
+        );
     }
 
     #[test]
     fn falls_back_to_other_tabs_after_this_one() {
-        let others = ["nothing here".to_string(), "let counter_other = 2;".to_string()];
+        let others = [
+            "nothing here".to_string(),
+            "let counter_other = 2;".to_string(),
+        ];
         assert_eq!(suggest("cou", 3, &others).as_deref(), Some("nter_other"));
         assert_eq!(
             suggest("counter_here cou", 16, &others).as_deref(),

@@ -40,7 +40,10 @@ fn ctrl_shift_v_shows_the_rendered_text_and_follows_typing(cx: &mut TestAppConte
     press(cx, handle, "secondary-shift-v");
     cx.run_until_parked();
     let shown = preview_text(cx, &workspace).expect("preview is open");
-    assert!(shown.contains("Title") && shown.contains("Some bold text."), "{shown:?}");
+    assert!(
+        shown.contains("Title") && shown.contains("Some bold text."),
+        "{shown:?}"
+    );
     assert!(!shown.contains("**"), "Markdown is rendered, not shown raw");
 
     press(cx, handle, "secondary-end");
@@ -90,5 +93,8 @@ fn the_preview_comes_back_with_the_session(cx: &mut TestAppContext) {
     .unwrap();
     settle(cx);
     // The file reloads in the background, and the preview follows it.
-    assert_eq!(preview_text(cx, &workspace).as_deref().map(str::trim), Some("Kept"));
+    assert_eq!(
+        preview_text(cx, &workspace).as_deref().map(str::trim),
+        Some("Kept")
+    );
 }

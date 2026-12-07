@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use gpui_kit::component::resizable::{ResizablePanelEvent, ResizableState, h_resizable, resizable_panel};
+use gpui_kit::component::resizable::{
+    ResizablePanelEvent, ResizableState, h_resizable, resizable_panel,
+};
 use gpui_kit::*;
 
 use super::files::notify_error;
@@ -10,7 +12,12 @@ use crate::sidebar::{Sidebar, SidebarEvent};
 const SIDEBAR_WIDTH: f32 = 240.;
 
 impl Workspace {
-    pub(super) fn open_folder(&mut self, _: &OpenFolder, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_folder(
+        &mut self,
+        _: &OpenFolder,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -26,7 +33,11 @@ impl Workspace {
             }
             Ok(Err(err)) => {
                 _ = this.update_in(cx, |_, window, cx| {
-                    notify_error(format!("Couldn't open the folder picker: {err}"), window, cx);
+                    notify_error(
+                        format!("Couldn't open the folder picker: {err}"),
+                        window,
+                        cx,
+                    );
                 });
             }
             _ => {}
@@ -37,14 +48,20 @@ impl Workspace {
     /// Opens a folder in the sidebar and shows it.
     pub fn show_folder(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         let dir = std::path::absolute(&dir).unwrap_or(dir);
-        self.sidebar.update(cx, |sidebar, cx| sidebar.open_folder(dir, cx));
+        self.sidebar
+            .update(cx, |sidebar, cx| sidebar.open_folder(dir, cx));
         self.sidebar_open = true;
         self.schedule_session_save(cx);
         cx.notify();
     }
 
     /// With no folder open, showing the sidebar opens the active file's folder.
-    pub(super) fn toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_sidebar(
+        &mut self,
+        _: &ToggleSidebar,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.sidebar_open = !self.sidebar_open;
         if self.sidebar_open && self.sidebar.read(cx).root().is_none() {
             let folder = self
@@ -54,7 +71,8 @@ impl Workspace {
                 .and_then(Path::parent)
                 .map(Path::to_path_buf);
             if let Some(folder) = folder {
-                self.sidebar.update(cx, |sidebar, cx| sidebar.open_folder(folder, cx));
+                self.sidebar
+                    .update(cx, |sidebar, cx| sidebar.open_folder(folder, cx));
             }
         }
         self.schedule_session_save(cx);
@@ -68,7 +86,12 @@ impl Workspace {
         _: &ResizablePanelEvent,
         cx: &mut Context<Self>,
     ) {
-        let Some(width) = layout.read(cx).sizes().first().map(|width| f32::from(*width)) else {
+        let Some(width) = layout
+            .read(cx)
+            .sizes()
+            .first()
+            .map(|width| f32::from(*width))
+        else {
             return;
         };
         if self.state.sidebar_width != Some(width) {

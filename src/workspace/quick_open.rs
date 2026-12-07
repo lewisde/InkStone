@@ -59,10 +59,21 @@ impl Workspace {
             .read(cx)
             .root()
             .map(Path::to_path_buf)
-            .or_else(|| self.active_buffer().document.path()?.parent().map(Path::to_path_buf))
+            .or_else(|| {
+                self.active_buffer()
+                    .document
+                    .path()?
+                    .parent()
+                    .map(Path::to_path_buf)
+            })
     }
 
-    pub(super) fn quick_open(&mut self, _: &QuickOpen, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn quick_open(
+        &mut self,
+        _: &QuickOpen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_dialog(cx) {
             return;
         }
@@ -76,7 +87,10 @@ impl Workspace {
             .map(|path| path.to_string_lossy().into_owned())
             .collect();
         if root.is_none() && recent.is_empty() {
-            window.push_notification(Notification::info("Open a folder or a file to search its files."), cx);
+            window.push_notification(
+                Notification::info("Open a folder or a file to search its files."),
+                cx,
+            );
             return;
         }
 
@@ -106,7 +120,9 @@ impl Workspace {
                     }
                     quick_open.files = files;
                     quick_open.refresh_matches();
-                    quick_open.command.update(cx, |state, cx| state.set_loading(false, window, cx));
+                    quick_open
+                        .command
+                        .update(cx, |state, cx| state.set_loading(false, window, cx));
                     cx.notify();
                 });
             }));
@@ -127,9 +143,13 @@ impl Workspace {
                 .p_0()
                 .w(px(DIALOG_WIDTH))
                 .margin_top(px(72.))
-                .content(move |content, _, cx| content.child(render_quick_open(&command, this.clone(), cx)))
+                .content(move |content, _, cx| {
+                    content.child(render_quick_open(&command, this.clone(), cx))
+                })
         });
-        self.quick_open.command.update(cx, |state, cx| state.focus(window, cx));
+        self.quick_open
+            .command
+            .update(cx, |state, cx| state.focus(window, cx));
     }
 
     fn filter_quick_open(&mut self, query: &str, cx: &mut Context<Self>) {
@@ -138,7 +158,12 @@ impl Workspace {
         cx.notify();
     }
 
-    fn confirm_quick_open(&mut self, index: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
+    fn confirm_quick_open(
+        &mut self,
+        index: IndexPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(file) = self.quick_open.matches.get(index.row) else {
             return;
         };
@@ -148,7 +173,11 @@ impl Workspace {
     }
 }
 
-fn render_quick_open(state: &Entity<CommandState>, this: WeakEntity<Workspace>, cx: &App) -> Command {
+fn render_quick_open(
+    state: &Entity<CommandState>,
+    this: WeakEntity<Workspace>,
+    cx: &App,
+) -> Command {
     let (matches, recent) = this
         .upgrade()
         .map(|workspace| {
@@ -184,11 +213,19 @@ fn render_quick_open(state: &Entity<CommandState>, this: WeakEntity<Workspace>, 
     Command::new(state)
         .bordered(false)
         .filterable(false)
-        .placeholder(if recent { "Search recent files" } else { "Search files by name" })
+        .placeholder(if recent {
+            "Search recent files"
+        } else {
+            "Search files by name"
+        })
         .max_h(px(400.))
         .items(items)
         .empty(|state, _, cx| {
-            let message = if state.is_loading() { "Looking for files" } else { "No matching files" };
+            let message = if state.is_loading() {
+                "Looking for files"
+            } else {
+                "No matching files"
+            };
             div()
                 .p_3()
                 .text_sm()
@@ -199,6 +236,8 @@ fn render_quick_open(state: &Entity<CommandState>, this: WeakEntity<Workspace>, 
             _ = query.update(cx, |workspace, cx| workspace.filter_quick_open(text, cx));
         })
         .on_confirm(move |index, window, cx| {
-            _ = confirm.update(cx, |workspace, cx| workspace.confirm_quick_open(index, window, cx));
+            _ = confirm.update(cx, |workspace, cx| {
+                workspace.confirm_quick_open(index, window, cx)
+            });
         })
 }

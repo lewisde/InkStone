@@ -6,7 +6,15 @@ use super::Workspace;
 use super::tests::{click, open_file, open_workspace, press, test_dir, type_text};
 
 fn editor_text(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> String {
-    cx.update(|cx| workspace.read(cx).active_buffer().editor.read(cx).value().to_string())
+    cx.update(|cx| {
+        workspace
+            .read(cx)
+            .active_buffer()
+            .editor
+            .read(cx)
+            .value()
+            .to_string()
+    })
 }
 
 fn match_label(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Option<String> {
@@ -14,7 +22,14 @@ fn match_label(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Option
 }
 
 fn selection(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> std::ops::Range<usize> {
-    cx.update(|cx| workspace.read(cx).active_buffer().editor.read(cx).selected_range())
+    cx.update(|cx| {
+        workspace
+            .read(cx)
+            .active_buffer()
+            .editor
+            .read(cx)
+            .selected_range()
+    })
 }
 
 fn find_open(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> bool {
@@ -22,7 +37,11 @@ fn find_open(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> bool {
 }
 
 /// A tab with `text` in it and the cursor back at the start.
-fn workspace_with(cx: &mut TestAppContext, name: &str, text: &str) -> (AnyWindowHandle, Entity<Workspace>) {
+fn workspace_with(
+    cx: &mut TestAppContext,
+    name: &str,
+    text: &str,
+) -> (AnyWindowHandle, Entity<Workspace>) {
     let (handle, workspace) = open_workspace(cx, &test_dir(name));
     type_text(cx, handle, text);
     press(cx, handle, "secondary-home");
@@ -45,7 +64,11 @@ fn ctrl_f_finds_and_steps_through_matches(cx: &mut TestAppContext) {
 
     press(cx, handle, "shift-enter");
     press(cx, handle, "shift-enter");
-    assert_eq!(match_label(cx, &workspace).as_deref(), Some("3 of 3"), "previous wraps around");
+    assert_eq!(
+        match_label(cx, &workspace).as_deref(),
+        Some("3 of 3"),
+        "previous wraps around"
+    );
 
     // Escape closes the bar and leaves the last match selected in the editor.
     press(cx, handle, "escape");
@@ -124,7 +147,11 @@ fn switching_tabs_moves_the_search_to_the_new_tab(cx: &mut TestAppContext) {
 
     // The tab we left no longer shows highlights.
     let first_active = cx.update(|cx| {
-        workspace.read(cx).buffers[0].editor.read(cx).search_session().is_active()
+        workspace.read(cx).buffers[0]
+            .editor
+            .read(cx)
+            .search_session()
+            .is_active()
     });
     assert!(!first_active);
 }

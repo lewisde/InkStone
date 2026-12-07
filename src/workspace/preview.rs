@@ -9,12 +9,21 @@ use super::{KEY_CONTEXT, Workspace};
 actions!(slate, [TogglePreview]);
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("secondary-shift-v", TogglePreview, Some(KEY_CONTEXT))]);
+    cx.bind_keys([KeyBinding::new(
+        "secondary-shift-v",
+        TogglePreview,
+        Some(KEY_CONTEXT),
+    )]);
 }
 
 impl Workspace {
     /// Shows or hides the active tab's rendered Markdown, next to its editor.
-    pub(super) fn toggle_preview(&mut self, _: &TogglePreview, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_preview(
+        &mut self,
+        _: &TogglePreview,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = self.active_buffer().id;
         let open = self.active_buffer().preview.is_none();
         self.set_preview(id, open, cx);
@@ -46,7 +55,9 @@ impl Workspace {
         }
         let text = buffer.editor.read(cx).text().clone();
         let task = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(super::PREVIEW_SYNC_DELAY).await;
+            cx.background_executor()
+                .timer(super::PREVIEW_SYNC_DELAY)
+                .await;
             let rendered = cx.background_spawn(async move { text.to_string() }).await;
             _ = this.update(cx, |workspace, cx| {
                 let Some(buffer) = workspace.buffer_mut(id) else {
@@ -65,7 +76,11 @@ impl Workspace {
     }
 
     /// The editor alone, or split with the active tab's preview on the right.
-    pub(super) fn render_with_preview(&self, editor: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_with_preview(
+        &self,
+        editor: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(preview) = self.active_buffer().preview.clone() else {
             return editor;
         };

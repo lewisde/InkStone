@@ -12,7 +12,11 @@ pub enum Link {
 
 /// Characters that end a link: whitespace, quotes, and brackets.
 fn is_boundary(c: char) -> bool {
-    c.is_whitespace() || matches!(c, '"' | '\'' | '`' | '<' | '>' | '(' | ')' | '[' | ']' | '{' | '}' | '|')
+    c.is_whitespace()
+        || matches!(
+            c,
+            '"' | '\'' | '`' | '<' | '>' | '(' | ')' | '[' | ']' | '{' | '}' | '|'
+        )
 }
 
 /// The link covering byte `column` of `line`, and its byte range in the line.
@@ -20,8 +24,12 @@ pub fn link_at(line: &str, column: usize) -> Option<(Range<usize>, Link)> {
     if column > line.len() || !line.is_char_boundary(column) {
         return None;
     }
-    let start = line[..column].rfind(is_boundary).map_or(0, |i| i + line[i..].chars().next().map_or(1, char::len_utf8));
-    let end = line[column..].find(is_boundary).map_or(line.len(), |i| column + i);
+    let start = line[..column].rfind(is_boundary).map_or(0, |i| {
+        i + line[i..].chars().next().map_or(1, char::len_utf8)
+    });
+    let end = line[column..]
+        .find(is_boundary)
+        .map_or(line.len(), |i| column + i);
     let mut token = &line[start..end];
 
     // Sentence punctuation after a link isn't part of it.
@@ -98,14 +106,26 @@ mod tests {
         assert_eq!(&line[range], "https://pinkpixel.dev/docs?a=1");
 
         let line = r#"<a href="http://example.com/x">"#;
-        assert_eq!(at(line, "example").unwrap().1, Link::Url("http://example.com/x".into()));
-        assert_eq!(at("url=https://a.io/b, more", "a.io").unwrap().1, Link::Url("https://a.io/b".into()));
+        assert_eq!(
+            at(line, "example").unwrap().1,
+            Link::Url("http://example.com/x".into())
+        );
+        assert_eq!(
+            at("url=https://a.io/b, more", "a.io").unwrap().1,
+            Link::Url("https://a.io/b".into())
+        );
     }
 
     #[test]
     fn finds_paths_and_ignores_plain_words() {
-        assert_eq!(at("open ./src/main.rs now", "main").unwrap().1, Link::Path("./src/main.rs".into()));
-        assert_eq!(at("cfg in ~/.config/slate.", "config").unwrap().1, Link::Path("~/.config/slate".into()));
+        assert_eq!(
+            at("open ./src/main.rs now", "main").unwrap().1,
+            Link::Path("./src/main.rs".into())
+        );
+        assert_eq!(
+            at("cfg in ~/.config/slate.", "config").unwrap().1,
+            Link::Path("~/.config/slate".into())
+        );
         assert_eq!(at("just words here", "words"), None);
         assert_eq!(at("https:// alone", "https"), None);
     }
@@ -126,8 +146,14 @@ mod tests {
         std::fs::write(root.join("two/sub/file.txt"), "").unwrap();
 
         let bases = [root.join("one"), root.join("two")];
-        assert_eq!(resolve("sub/file.txt", &bases), Some(root.join("two/sub/file.txt")));
-        assert_eq!(resolve("./sub/../sub/file.txt", &bases), Some(root.join("two/sub/file.txt")));
+        assert_eq!(
+            resolve("sub/file.txt", &bases),
+            Some(root.join("two/sub/file.txt"))
+        );
+        assert_eq!(
+            resolve("./sub/../sub/file.txt", &bases),
+            Some(root.join("two/sub/file.txt"))
+        );
         assert_eq!(resolve("missing/file.txt", &bases), None);
         let absolute = root.join("two/sub/file.txt");
         assert_eq!(resolve(absolute.to_str().unwrap(), &[]), Some(absolute));

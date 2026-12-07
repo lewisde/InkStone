@@ -51,7 +51,11 @@ fn accent_line(color: Hsla) -> Div {
 }
 
 impl Workspace {
-    pub(super) fn render_tab_strip(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_tab_strip(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let mut tabs = Vec::with_capacity(self.buffers.len());
         for (index, buffer) in self.buffers.iter().enumerate() {
             tabs.push(self.render_tab(index, buffer, window, cx));
@@ -83,11 +87,19 @@ impl Workspace {
                     .on_drop(cx.listener(|this, dragged: &DraggedTab, window, cx| {
                         this.move_buffer(dragged.id, this.buffers.len(), window, cx);
                     }))
-                    .on_double_click(cx.listener(|this, _, window, cx| this.new_untitled(window, cx))),
+                    .on_double_click(
+                        cx.listener(|this, _, window, cx| this.new_untitled(window, cx)),
+                    ),
             )
     }
 
-    fn render_tab(&self, index: usize, buffer: &Buffer, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_tab(
+        &self,
+        index: usize,
+        buffer: &Buffer,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let id = buffer.id;
         let selected = index == self.active;
@@ -117,7 +129,8 @@ impl Workspace {
             .border_color(theme.border)
             .cursor_pointer()
             .when(selected, |this| {
-                this.bg(theme.tab_active).text_color(theme.tab_active_foreground)
+                this.bg(theme.tab_active)
+                    .text_color(theme.tab_active_foreground)
             })
             .when(!selected, |this| {
                 this.text_color(theme.tab_foreground)
@@ -138,10 +151,9 @@ impl Workspace {
                 MouseButton::Middle,
                 cx.listener(move |this, _, window, cx| this.close_buffer(id, window, cx)),
             )
-            .on_drag(
-                DraggedTab { id, label, accent },
-                |dragged, _, _, cx| cx.new(|_| dragged.clone()),
-            )
+            .on_drag(DraggedTab { id, label, accent }, |dragged, _, _, cx| {
+                cx.new(|_| dragged.clone())
+            })
             .drag_over::<DraggedTab>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &DraggedTab, window, cx| {
                 this.move_buffer(dragged.id, index, window, cx);
@@ -176,7 +188,12 @@ impl Workspace {
                         .items_center()
                         .justify_center()
                         .group_hover(group.clone(), |style| style.opacity(0.))
-                        .child(div().size_2().rounded_full().bg(theme.tab_active_foreground)),
+                        .child(
+                            div()
+                                .size_2()
+                                .rounded_full()
+                                .bg(theme.tab_active_foreground),
+                        ),
                 )
             })
             .child(

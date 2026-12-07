@@ -21,7 +21,11 @@ const REFRESH_DELAY: Duration = Duration::from_millis(300);
 const MAX_HIGHLIGHT_BYTES: usize = 2 * 1024 * 1024;
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("secondary-shift-m", ToggleMinimap, Some(KEY_CONTEXT))]);
+    cx.bind_keys([KeyBinding::new(
+        "secondary-shift-m",
+        ToggleMinimap,
+        Some(KEY_CONTEXT),
+    )]);
 }
 
 /// One tab's minimap: the lines drawn last time, and its own highlighter
@@ -55,7 +59,12 @@ impl Workspace {
         self.settings.show_minimap
     }
 
-    pub(super) fn toggle_minimap(&mut self, _: &ToggleMinimap, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_minimap(
+        &mut self,
+        _: &ToggleMinimap,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.set_show_minimap(!self.settings.show_minimap, cx);
     }
 
@@ -84,7 +93,10 @@ impl Workspace {
         if !self.minimap_visible() {
             return;
         }
-        let key = (self.active_buffer().document.language().id.into(), theme_key(cx));
+        let key = (
+            self.active_buffer().document.language().id.into(),
+            theme_key(cx),
+        );
         let minimap = &self.active_buffer().minimap;
         if minimap.stale || minimap.built_for.as_ref() != Some(&key) {
             let id = self.active_buffer().id;
@@ -134,7 +146,8 @@ impl Workspace {
                     if source.len() > MAX_HIGHLIGHT_BYTES {
                         return (minimap::build_lines(&source, &[], foreground), highlighter);
                     }
-                    let mut highlighter = highlighter.unwrap_or_else(|| SyntaxHighlighter::new(&language));
+                    let mut highlighter =
+                        highlighter.unwrap_or_else(|| SyntaxHighlighter::new(&language));
                     highlighter.update(None, &text, None);
                     let styles = highlighter.styles(&(0..source.len()), &*highlight_theme);
                     let styles: Vec<_> = styles
@@ -144,7 +157,10 @@ impl Workspace {
                             (range, style)
                         })
                         .collect();
-                    (minimap::build_lines(&source, &styles, foreground), Some(highlighter))
+                    (
+                        minimap::build_lines(&source, &styles, foreground),
+                        Some(highlighter),
+                    )
                 })
                 .await;
             _ = this.update(cx, |workspace, cx| {
@@ -180,7 +196,14 @@ impl Workspace {
             let top = (-editor.scroll_offset().y / line_height).max(0.);
             (top, editor.input_bounds().size.height / line_height)
         };
-        Some((Viewport { total, top, visible }, line_height))
+        Some((
+            Viewport {
+                total,
+                top,
+                visible,
+            },
+            line_height,
+        ))
     }
 
     fn scroll_editor_to(&mut self, top: f32, cx: &mut Context<Self>) {
@@ -243,7 +266,11 @@ impl Workspace {
     }
 
     /// The editor with the active tab's minimap along its right edge.
-    pub(super) fn render_with_minimap(&self, editor: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_with_minimap(
+        &self,
+        editor: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if !self.minimap_visible() {
             return editor;
         }
@@ -266,21 +293,32 @@ impl Workspace {
             .border_l_1()
             .border_color(theme.border.opacity(0.5))
             .cursor_default()
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, event, _, cx| this.on_minimap_down(event, cx)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event, _, cx| this.on_minimap_down(event, cx)),
+            )
             .on_mouse_move(cx.listener(|this, event, _, cx| this.on_minimap_move(event, cx)))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                this.minimap_drag = None;
-                cx.notify();
-            }))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                this.minimap_drag = None;
-                cx.notify();
-            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.minimap_drag = None;
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.minimap_drag = None;
+                    cx.notify();
+                }),
+            )
             .on_scroll_wheel(cx.listener(|this, event, _, cx| this.on_minimap_scroll(event, cx)))
             .child(
                 canvas(
                     move |bounds, _, _| bounds_cell.set(bounds),
-                    move |bounds, (), window, _| paint_minimap(bounds, &lines, viewport, slider, window),
+                    move |bounds, (), window, _| {
+                        paint_minimap(bounds, &lines, viewport, slider, window)
+                    },
                 )
                 .size_full(),
             );
@@ -328,7 +366,10 @@ fn paint_minimap(
         }
         if let Some(view) = view {
             let top = bounds.origin.y + px(view.box_top);
-            let slider_bounds = Bounds::new(point(bounds.origin.x, top), size(bounds.size.width, px(view.box_height)));
+            let slider_bounds = Bounds::new(
+                point(bounds.origin.x, top),
+                size(bounds.size.width, px(view.box_height)),
+            );
             window.paint_quad(fill(slider_bounds, slider));
         }
     });

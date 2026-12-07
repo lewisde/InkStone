@@ -9,12 +9,16 @@
 #[cfg(target_os = "linux")]
 mod imp {
     use gpui_kit::Window;
-    use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
+    use raw_window_handle::{
+        HasDisplayHandle as _, HasWindowHandle, RawDisplayHandle, RawWindowHandle,
+    };
     use wayland_client::backend::{Backend, ObjectId};
     use wayland_client::globals::{GlobalListContents, registry_queue_init};
     use wayland_client::protocol::{wl_registry, wl_surface::WlSurface};
     use wayland_client::{Connection, Dispatch, EventQueue, Proxy as _, QueueHandle};
-    use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::{self, XdgActivationV1};
+    use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::{
+        self, XdgActivationV1,
+    };
 
     /// The compositor's activation global, bound once on our own queue.
     pub struct Activator {
@@ -37,7 +41,9 @@ mod imp {
             let backend = unsafe { Backend::from_foreign_display(display.display.as_ptr().cast()) };
             let connection = Connection::from_backend(backend);
             let (globals, queue) = registry_queue_init::<State>(&connection).ok()?;
-            let activation = globals.bind::<XdgActivationV1, _, _>(&queue.handle(), 1..=1, ()).ok()?;
+            let activation = globals
+                .bind::<XdgActivationV1, _, _>(&queue.handle(), 1..=1, ())
+                .ok()?;
             Some(Self {
                 connection,
                 activation,
@@ -48,12 +54,16 @@ mod imp {
         /// Asks the compositor to focus `window`. It decides whether the token is
         /// still good, so this can quietly do nothing.
         pub fn activate(&self, window: &Window, token: String) {
-            let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
+            let Ok(handle) = HasWindowHandle::window_handle(window) else {
+                return;
+            };
             let RawWindowHandle::Wayland(surface) = handle.as_raw() else {
                 return;
             };
             // SAFETY: the pointer is the window's `wl_surface` proxy, alive while the window is.
-            let Ok(id) = (unsafe { ObjectId::from_ptr(WlSurface::interface(), surface.surface.as_ptr().cast()) }) else {
+            let Ok(id) = (unsafe {
+                ObjectId::from_ptr(WlSurface::interface(), surface.surface.as_ptr().cast())
+            }) else {
                 return;
             };
             let Ok(surface) = WlSurface::from_id(&self.connection, id) else {

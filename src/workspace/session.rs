@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::channel::mpsc;
 use futures::StreamExt as _;
+use futures::channel::mpsc;
 use gpui_kit::component::input::Rope;
 use gpui_kit::*;
 
@@ -140,7 +140,8 @@ impl Workspace {
         let session = self.storage.load_session();
 
         if let Some(folder) = session.folder.filter(|folder| folder.is_dir()) {
-            self.sidebar.update(cx, |sidebar, cx| sidebar.open_folder(folder, cx));
+            self.sidebar
+                .update(cx, |sidebar, cx| sidebar.open_folder(folder, cx));
             self.sidebar_open = session.sidebar_open;
         }
 
@@ -164,7 +165,12 @@ impl Workspace {
     }
 
     /// Adds one saved tab. Returns `false` when there was nothing to bring back.
-    fn restore_tab(&mut self, tab: &SessionTab, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn restore_tab(
+        &mut self,
+        tab: &SessionTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let document = match &tab.path {
             Some(path) => Document::from_path(path.clone()),
             None if tab.text.as_deref().is_some_and(|text| !text.is_empty()) => {
@@ -172,10 +178,11 @@ impl Workspace {
             }
             None => return false,
         };
-        let color = tab
-            .color
-            .clone()
-            .or_else(|| tab.path.as_ref().and_then(|path| self.state.tab_colors.get(path).cloned()));
+        let color = tab.color.clone().or_else(|| {
+            tab.path
+                .as_ref()
+                .and_then(|path| self.state.tab_colors.get(path).cloned())
+        });
 
         match (&tab.path, &tab.text) {
             // Unsaved edits come back as they were, still unsaved.
@@ -193,7 +200,11 @@ impl Workspace {
             // A clean file reloads from disk, in the background.
             (Some(path), None) => {
                 if !path.is_file() {
-                    notify_error(format!("Couldn't reopen {}: it's gone", path.display()), window, cx);
+                    notify_error(
+                        format!("Couldn't reopen {}: it's gone", path.display()),
+                        window,
+                        cx,
+                    );
                     return false;
                 }
                 self.push_buffer(document, String::new(), window, cx);
@@ -210,7 +221,14 @@ impl Workspace {
         true
     }
 
-    fn reload_tab(&mut self, id: BufferId, path: PathBuf, cursor: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn reload_tab(
+        &mut self,
+        id: BufferId,
+        path: PathBuf,
+        cursor: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let read = cx.background_spawn({
             let path = path.clone();
             async move { document::load(&path) }
@@ -232,7 +250,11 @@ impl Workspace {
                     workspace.text_changed(id, cx);
                 }
                 Err(err) => {
-                    notify_error(format!("Couldn't reopen {}: {err}", path.display()), window, cx);
+                    notify_error(
+                        format!("Couldn't reopen {}: {err}", path.display()),
+                        window,
+                        cx,
+                    );
                     workspace.remove_buffer(id, window, cx);
                 }
             });

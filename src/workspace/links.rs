@@ -19,7 +19,13 @@ struct LinkProvider {
 }
 
 impl DefinitionProvider for LinkProvider {
-    fn definitions(&self, text: &Rope, offset: usize, _: &mut Window, cx: &mut App) -> Task<Result<Vec<LocationLink>>> {
+    fn definitions(
+        &self,
+        text: &Rope,
+        offset: usize,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Task<Result<Vec<LocationLink>>> {
         let point = text.offset_to_point(offset);
         let line = text.slice_line(point.row).to_string();
         let column = offset - text.line_start_offset(point.row);
@@ -83,7 +89,9 @@ pub(super) fn enable(editor: &mut EditorState, id: BufferId, workspace: WeakEnti
         // This runs inside the editor's update, and opening a tab reads editors.
         let workspace = workspace.clone();
         window.defer(cx, move |window, cx| {
-            _ = workspace.update(cx, |workspace, cx| workspace.open_path(path, false, window, cx));
+            _ = workspace.update(cx, |workspace, cx| {
+                workspace.open_path(path, false, window, cx)
+            });
         });
         true
     }));
@@ -96,7 +104,9 @@ fn file_uri(path: &Path) -> Option<Uri> {
 
 fn file_path(uri: &Uri) -> Option<PathBuf> {
     let url = url::Url::parse(uri.as_str()).ok()?;
-    (url.scheme() == "file").then(|| url.to_file_path().ok()).flatten()
+    (url.scheme() == "file")
+        .then(|| url.to_file_path().ok())
+        .flatten()
 }
 
 #[cfg(test)]
@@ -121,6 +131,9 @@ mod tests {
         assert!(uri.as_str().contains("%20"));
         assert!(uri.as_str().contains("%23"));
         assert_eq!(file_path(&uri), Some(path));
-        assert_eq!(file_path(&Uri::from_str("https://pinkpixel.dev").unwrap()), None);
+        assert_eq!(
+            file_path(&Uri::from_str("https://pinkpixel.dev").unwrap()),
+            None
+        );
     }
 }

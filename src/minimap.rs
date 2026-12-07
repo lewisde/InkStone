@@ -23,7 +23,11 @@ pub struct Run {
 
 /// Splits `text` into lines of colored runs. `styles` are the syntax
 /// highlights (byte ranges, sorted); text they don't cover uses `default`.
-pub fn build_lines(text: &str, styles: &[(Range<usize>, HighlightStyle)], default: Hsla) -> Vec<Vec<Run>> {
+pub fn build_lines(
+    text: &str,
+    styles: &[(Range<usize>, HighlightStyle)],
+    default: Hsla,
+) -> Vec<Vec<Run>> {
     let mut lines = Vec::new();
     let mut style_ix = 0;
     let mut offset = 0;
@@ -53,7 +57,9 @@ pub fn build_lines(text: &str, styles: &[(Range<usize>, HighlightStyle)], defaul
                 .and_then(|(_, style)| style.color)
                 .unwrap_or(default);
             match runs.last_mut() {
-                Some(run) if run.color == color && usize::from(run.column + run.len) == column => run.len += 1,
+                Some(run) if run.color == color && usize::from(run.column + run.len) == column => {
+                    run.len += 1
+                }
                 _ => runs.push(Run {
                     column: column as u16,
                     len: 1,
@@ -140,7 +146,14 @@ mod tests {
         let lines = build_lines(text, &[(0..3, keyword)], Hsla::white());
 
         assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0][0], Run { column: 0, len: 3, color: red });
+        assert_eq!(
+            lines[0][0],
+            Run {
+                column: 0,
+                len: 3,
+                color: red
+            }
+        );
         let columns: Vec<_> = lines[0].iter().map(|run| (run.column, run.len)).collect();
         assert_eq!(columns, [(0, 3), (4, 1), (6, 1), (8, 2)]);
         assert_eq!(lines[1][0].column, 4, "a tab moves to the next tab stop");
@@ -168,10 +181,17 @@ mod tests {
         };
         assert_eq!(viewport.view(400.0).scroll, 0.0);
 
-        let bottom = Viewport { top: 960.0, ..viewport };
+        let bottom = Viewport {
+            top: 960.0,
+            ..viewport
+        };
         let view = bottom.view(400.0);
         assert_eq!(view.scroll, 1600.0, "fully scrolled at the end");
-        assert_eq!(view.box_top + view.box_height, 400.0, "the box sits at the bottom of the pane");
+        assert_eq!(
+            view.box_top + view.box_height,
+            400.0,
+            "the box sits at the bottom of the pane"
+        );
     }
 
     #[test]
@@ -193,6 +213,10 @@ mod tests {
             visible: 20.0,
         };
         assert_eq!(viewport.top_centering(100.0, 400.0), 40.0);
-        assert_eq!(viewport.top_centering(0.0, 400.0), 0.0, "never above the first line");
+        assert_eq!(
+            viewport.top_centering(0.0, 400.0),
+            0.0,
+            "never above the first line"
+        );
     }
 }

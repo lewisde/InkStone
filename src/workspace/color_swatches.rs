@@ -55,7 +55,12 @@ impl Workspace {
         }
     }
 
-    pub(super) fn toggle_color_swatches(&mut self, _: &ToggleColorSwatches, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_color_swatches(
+        &mut self,
+        _: &ToggleColorSwatches,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.set_color_swatches(!self.settings.color_swatches, cx);
     }
 
@@ -72,7 +77,12 @@ impl Workspace {
 
     /// Opens the picker for the color value under the cursor: the keyboard
     /// route to what clicking a swatch does.
-    pub(super) fn edit_color(&mut self, _: &EditColor, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_color(
+        &mut self,
+        _: &EditColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settings.color_swatches {
             return;
         }
@@ -84,7 +94,13 @@ impl Workspace {
         }
     }
 
-    fn open_color_picker(&mut self, id: BufferId, value: ColorValue, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_color_picker(
+        &mut self,
+        id: BufferId,
+        value: ColorValue,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_dialog(cx) {
             return;
         }
@@ -92,11 +108,19 @@ impl Workspace {
             .buffers
             .iter()
             .find(|buffer| buffer.id == id)
-            .map(|buffer| buffer.editor.read(cx).text().slice(value.range.clone()).to_string())
+            .map(|buffer| {
+                buffer
+                    .editor
+                    .read(cx)
+                    .text()
+                    .slice(value.range.clone())
+                    .to_string()
+            })
         else {
             return;
         };
-        let picker = cx.new(|cx| ColorPickerState::new(window, cx).default_value(to_hsla(value.rgba)));
+        let picker =
+            cx.new(|cx| ColorPickerState::new(window, cx).default_value(to_hsla(value.rgba)));
         let this = cx.entity().downgrade();
 
         window.open_dialog(cx, move |dialog, _, _| {
@@ -129,7 +153,9 @@ impl Workspace {
                                     window.close_dialog(cx);
                                     if let Some(color) = color {
                                         _ = apply.update(cx, |workspace, cx| {
-                                            workspace.apply_color(id, &value, &original, color, window, cx)
+                                            workspace.apply_color(
+                                                id, &value, &original, color, window, cx,
+                                            )
                                         });
                                     }
                                 }),
@@ -149,7 +175,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(editor) = self.buffers.iter().find(|buffer| buffer.id == id).map(|buffer| buffer.editor.clone())
+        let Some(editor) = self
+            .buffers
+            .iter()
+            .find(|buffer| buffer.id == id)
+            .map(|buffer| buffer.editor.clone())
         else {
             return;
         };
@@ -169,7 +199,11 @@ impl Workspace {
     }
 
     /// The editor with a clickable swatch after each line that has colors in it.
-    pub(super) fn render_with_swatches(&self, editor: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_with_swatches(
+        &self,
+        editor: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let buffer = self.active_buffer();
         if !self.settings.color_swatches || buffer.colors.is_empty() {
             return editor;
@@ -204,7 +238,9 @@ impl Workspace {
                     }
                 });
 
-                let over = |position: &Point<Pixels>| swatches.iter().any(|(rect, _)| rect.contains(position));
+                let over = |position: &Point<Pixels>| {
+                    swatches.iter().any(|(rect, _)| rect.contains(position))
+                };
                 let hovering = hitbox.is_hovered(window) && over(&window.mouse_position());
                 if hovering {
                     window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
@@ -212,21 +248,30 @@ impl Workspace {
                 let rects: Vec<_> = swatches.iter().map(|(rect, _)| *rect).collect();
                 let move_hitbox = hitbox.clone();
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, _| {
-                    let now = move_hitbox.is_hovered(window) && rects.iter().any(|rect| rect.contains(&event.position));
+                    let now = move_hitbox.is_hovered(window)
+                        && rects.iter().any(|rect| rect.contains(&event.position));
                     if phase == DispatchPhase::Bubble && now != hovering {
                         window.refresh();
                     }
                 });
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Bubble || event.button != MouseButton::Left || !hitbox.is_hovered(window) {
+                    if phase != DispatchPhase::Bubble
+                        || event.button != MouseButton::Left
+                        || !hitbox.is_hovered(window)
+                    {
                         return;
                     }
-                    let Some((_, value)) = swatches.iter().find(|(rect, _)| rect.contains(&event.position)) else {
+                    let Some((_, value)) = swatches
+                        .iter()
+                        .find(|(rect, _)| rect.contains(&event.position))
+                    else {
                         return;
                     };
                     cx.stop_propagation();
                     let value = value.clone();
-                    _ = this.update(cx, |workspace, cx| workspace.open_color_picker(id, value, window, cx));
+                    _ = this.update(cx, |workspace, cx| {
+                        workspace.open_color_picker(id, value, window, cx)
+                    });
                 });
             },
         )

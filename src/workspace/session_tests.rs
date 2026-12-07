@@ -125,13 +125,17 @@ fn a_launch_with_files_leaves_the_saved_session_alone(cx: &mut TestAppContext) {
         }],
         ..Session::default()
     };
-    crate::storage::write_atomic(&storage.session_path(), &crate::storage::to_json(&saved)).unwrap();
+    crate::storage::write_atomic(&storage.session_path(), &crate::storage::to_json(&saved))
+        .unwrap();
 
     // No `restore_session` call: this is `slate somefile`.
     let (handle, _) = open_workspace(cx, &dir);
     type_text(cx, handle, "other work");
     press(cx, handle, "secondary-q");
-    assert!(has_dialog(cx, handle), "without restore, quitting asks as usual");
+    assert!(
+        has_dialog(cx, handle),
+        "without restore, quitting asks as usual"
+    );
     assert_eq!(storage.load_session(), saved);
 }
 

@@ -48,7 +48,8 @@ impl Workspace {
                 PopupMenuItem::new("Close Others")
                     .disabled(!many_tabs)
                     .on_click(move |_, window, cx| {
-                        _ = close_others.update(cx, |workspace, cx| workspace.close_others(id, window, cx));
+                        _ = close_others
+                            .update(cx, |workspace, cx| workspace.close_others(id, window, cx));
                     }),
             )
             .separator()
@@ -94,12 +95,22 @@ impl Workspace {
         }
     }
 
-    pub(super) fn copy_active_path(&mut self, _: &CopyPath, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn copy_active_path(
+        &mut self,
+        _: &CopyPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = self.active_buffer().id;
         self.copy_path(id, window, cx);
     }
 
-    pub(super) fn reveal_active(&mut self, _: &RevealInFileManager, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn reveal_active(
+        &mut self,
+        _: &RevealInFileManager,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = self.active_buffer().id;
         self.reveal(id, cx);
     }
@@ -134,7 +145,10 @@ impl Workspace {
         window.open_dialog(cx, move |dialog, _, cx| {
             let apply = this.clone();
             let picker_for_apply = picker.clone();
-            let featured = TabColor::PRESETS.iter().map(|color| color.resolve(cx.theme())).collect();
+            let featured = TabColor::PRESETS
+                .iter()
+                .map(|color| color.resolve(cx.theme()))
+                .collect();
 
             dialog
                 .w(px(360.))
@@ -164,7 +178,11 @@ impl Workspace {
                                     window.close_dialog(cx);
                                     if let Some(color) = color {
                                         _ = apply.update(cx, |workspace, cx| {
-                                            workspace.set_buffer_color(id, Some(TabColor::custom(color)), cx)
+                                            workspace.set_buffer_color(
+                                                id,
+                                                Some(TabColor::custom(color)),
+                                                cx,
+                                            )
                                         });
                                     }
                                 }),
@@ -204,7 +222,9 @@ fn color_menu(
             .checked(checked)
             .on_click(move |_, _, cx| {
                 let color = preset.clone();
-                _ = set.update(cx, |workspace, cx| workspace.set_buffer_color(id, Some(color), cx));
+                _ = set.update(cx, |workspace, cx| {
+                    workspace.set_buffer_color(id, Some(color), cx)
+                });
             }),
         );
     }
@@ -214,7 +234,9 @@ fn color_menu(
         PopupMenuItem::new("Custom…")
             .checked(matches!(current, Some(TabColor::Custom(_))))
             .on_click(move |_, window, cx| {
-                _ = custom.update(cx, |workspace, cx| workspace.open_custom_color(id, window, cx));
+                _ = custom.update(cx, |workspace, cx| {
+                    workspace.open_custom_color(id, window, cx)
+                });
             }),
     )
 }

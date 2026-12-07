@@ -12,8 +12,8 @@ use gpui_kit::*;
 use notify::{RecursiveMode, Watcher as _};
 
 use super::Workspace;
-use super::compare::CompareWithDisk;
 use super::buffer::BufferId;
+use super::compare::CompareWithDisk;
 use super::files::notify_error;
 use crate::document;
 
@@ -95,14 +95,21 @@ impl Workspace {
     }
 
     /// Checks every open file among `paths` against what's on disk.
-    pub(super) fn on_files_changed(&mut self, paths: &HashSet<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_files_changed(
+        &mut self,
+        paths: &HashSet<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let ids: Vec<(BufferId, PathBuf)> = self
             .buffers
             .iter()
             .filter(|buffer| buffer.saves_in_flight == 0)
             .filter_map(|buffer| {
                 let path = buffer.document.path()?;
-                paths.contains(path).then(|| (buffer.id, path.to_path_buf()))
+                paths
+                    .contains(path)
+                    .then(|| (buffer.id, path.to_path_buf()))
             })
             .collect();
         for (id, path) in ids {
@@ -110,7 +117,13 @@ impl Workspace {
         }
     }
 
-    fn check_disk(&mut self, id: BufferId, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    fn check_disk(
+        &mut self,
+        id: BufferId,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let read = cx.background_spawn({
             let path = path.clone();
             async move { document::load(&path) }
@@ -175,12 +188,18 @@ impl Workspace {
                 buffer.disk_conflict = false;
                 self.sync_window_title(window);
                 window.push_notification(
-                    Notification::warning(format!("{name} was deleted or moved on disk. Save to keep it.")),
+                    Notification::warning(format!(
+                        "{name} was deleted or moved on disk. Save to keep it."
+                    )),
                     cx,
                 );
             }
             // Now binary or not UTF-8: leave the tab alone, the error says why.
-            Err(err) => notify_error(format!("{name} changed on disk and can't be reloaded: {err}"), window, cx),
+            Err(err) => notify_error(
+                format!("{name} changed on disk and can't be reloaded: {err}"),
+                window,
+                cx,
+            ),
         }
         cx.notify();
     }
@@ -218,7 +237,11 @@ impl Workspace {
                     workspace.schedule_session_save(cx);
                     cx.notify();
                 }
-                Err(err) => notify_error(format!("Couldn't reload {}: {err}", path.display()), window, cx),
+                Err(err) => notify_error(
+                    format!("Couldn't reload {}: {err}", path.display()),
+                    window,
+                    cx,
+                ),
             });
         })
         .detach();
@@ -251,22 +274,24 @@ impl Workspace {
             .bg(theme.title_bar)
             .border_b_1()
             .border_color(theme.border)
-            .child(Icon::new(IconName::TriangleAlert).small().text_color(theme.warning))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_sm()
-                    .child(format!("{} changed on disk.", buffer.document.display_name())),
+                Icon::new(IconName::TriangleAlert)
+                    .small()
+                    .text_color(theme.warning),
             )
+            .child(div().flex_1().min_w_0().truncate().text_sm().child(format!(
+                "{} changed on disk.",
+                buffer.document.display_name()
+            )))
             .child(
                 Button::new("disk-compare")
                     .ghost()
                     .small()
                     .label("Compare")
                     .tooltip("See what changed between your edits and the file on disk")
-                    .on_click(cx.listener(|this, _, window, cx| this.compare_with_disk(&CompareWithDisk, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.compare_with_disk(&CompareWithDisk, window, cx)
+                    })),
             )
             .child(
                 Button::new("disk-keep")
@@ -289,7 +314,12 @@ impl Workspace {
 }
 
 /// Swaps in new text without counting as an edit, keeping the cursor about where it was.
-fn reload_text(editor: &Entity<gpui_kit::component::input::EditorState>, text: String, window: &mut Window, cx: &mut App) {
+fn reload_text(
+    editor: &Entity<gpui_kit::component::input::EditorState>,
+    text: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
     editor.update(cx, |state, cx| {
         let cursor = state.cursor();
         state.set_value(text, window, cx);

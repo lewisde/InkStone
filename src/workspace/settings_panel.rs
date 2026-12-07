@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::setting::{
-    NumberFieldOptions, SettingField, SettingGroup, SettingItem, SettingPage, Settings as SettingsView,
+    NumberFieldOptions, SettingField, SettingGroup, SettingItem, SettingPage,
+    Settings as SettingsView,
 };
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _};
 use gpui_kit::*;
@@ -30,7 +31,12 @@ pub(super) struct FontPickers {
 
 impl Workspace {
     /// Opens the settings sheet, or closes it if it's already open.
-    pub(super) fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_settings(
+        &mut self,
+        _: &OpenSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_sheet(cx) {
             window.close_sheet(cx);
             return;
@@ -84,7 +90,8 @@ fn font_select(
     cx: &mut Context<Workspace>,
 ) -> FontSelect {
     cx.new(|cx| {
-        let mut state = SelectState::new(SearchableVec::new(fonts), None, window, cx).searchable(true);
+        let mut state =
+            SelectState::new(SearchableVec::new(fonts), None, window, cx).searchable(true);
         if let Some(font) = current {
             state.set_selected_value(&SharedString::from(font), window, cx);
         }
@@ -103,20 +110,30 @@ fn edit(this: &WeakEntity<Workspace>, cx: &mut App, change: impl FnOnce(&mut Set
     _ = this.update(cx, |workspace, cx| workspace.update_appearance(cx, change));
 }
 
-fn settings_view(this: &WeakEntity<Workspace>, ui_fonts: &FontSelect, editor_fonts: &FontSelect, cx: &App) -> SettingsView {
+fn settings_view(
+    this: &WeakEntity<Workspace>,
+    ui_fonts: &FontSelect,
+    editor_fonts: &FontSelect,
+    cx: &App,
+) -> SettingsView {
     SettingsView::new("slate-settings")
         .sidebar_width(px(150.))
         .pages([
-            SettingPage::new("Appearance")
-                .default_open(true)
-                .groups([theme_group(this, cx), font_group(this, ui_fonts, editor_fonts)]),
+            SettingPage::new("Appearance").default_open(true).groups([
+                theme_group(this, cx),
+                font_group(this, ui_fonts, editor_fonts),
+            ]),
             SettingPage::new("General").groups(general_groups(this)),
         ])
 }
 
 fn theme_group(this: &WeakEntity<Workspace>, cx: &App) -> SettingGroup {
     let catalog = ThemeCatalog::global(cx);
-    let themes = catalog.names().into_iter().map(|name| (name.clone(), name)).collect();
+    let themes = catalog
+        .names()
+        .into_iter()
+        .map(|name| (name.clone(), name))
+        .collect();
     let dir = catalog.custom_dir().to_path_buf();
 
     let get = this.clone();
@@ -127,13 +144,16 @@ fn theme_group(this: &WeakEntity<Workspace>, cx: &App) -> SettingGroup {
             let theme = current(&get, cx).theme;
             theme.unwrap_or_else(|| DEFAULT_THEME_NAME.into()).into()
         },
-        move |name: SharedString, cx| edit(&set, cx, |settings| settings.theme = Some(name.to_string())),
+        move |name: SharedString, cx| {
+            edit(&set, cx, |settings| settings.theme = Some(name.to_string()))
+        },
     )
     .default_value(DEFAULT_THEME_NAME);
 
     SettingGroup::new().title("Theme").items([
         SettingItem::new("Theme", theme),
-        SettingItem::new("Custom themes", open_folder_field(dir.clone())).description(display_dir(&dir)),
+        SettingItem::new("Custom themes", open_folder_field(dir.clone()))
+            .description(display_dir(&dir)),
     ])
 }
 
@@ -148,7 +168,11 @@ fn open_folder_field(dir: PathBuf) -> SettingField<SharedString> {
     })
 }
 
-fn font_group(this: &WeakEntity<Workspace>, ui_fonts: &FontSelect, editor_fonts: &FontSelect) -> SettingGroup {
+fn font_group(
+    this: &WeakEntity<Workspace>,
+    ui_fonts: &FontSelect,
+    editor_fonts: &FontSelect,
+) -> SettingGroup {
     SettingGroup::new().title("Fonts").items([
         SettingItem::new(
             "Interface font",
@@ -156,7 +180,11 @@ fn font_group(this: &WeakEntity<Workspace>, ui_fonts: &FontSelect, editor_fonts:
         ),
         SettingItem::new(
             "Interface size",
-            size_field(this, |theme| theme.font_size, |settings| &mut settings.ui_font_size),
+            size_field(
+                this,
+                |theme| theme.font_size,
+                |settings| &mut settings.ui_font_size,
+            ),
         ),
         SettingItem::new(
             "Editor font",
@@ -164,7 +192,11 @@ fn font_group(this: &WeakEntity<Workspace>, ui_fonts: &FontSelect, editor_fonts:
         ),
         SettingItem::new(
             "Editor size",
-            size_field(this, |theme| theme.mono_font_size, |settings| &mut settings.editor_font_size),
+            size_field(
+                this,
+                |theme| theme.mono_font_size,
+                |settings| &mut settings.editor_font_size,
+            ),
         ),
     ])
 }
@@ -212,7 +244,10 @@ fn size_field(
 
     SettingField::number_input(
         options,
-        move |cx| slot(&mut current(&get, cx)).map_or_else(|| f32::from(effective(cx.theme())), |size| size) as f64,
+        move |cx| {
+            slot(&mut current(&get, cx))
+                .map_or_else(|| f32::from(effective(cx.theme())), |size| size) as f64
+        },
         move |size, cx| edit(&set, cx, |settings| *slot(settings) = Some(size as f32)),
     )
     .on_reset(
@@ -332,14 +367,19 @@ fn general_groups(this: &WeakEntity<Workspace>) -> [SettingGroup; 4] {
     let restore = SettingField::switch(
         move |cx| current(&get_restore, cx).restore_session,
         move |restore, cx| {
-            _ = set_restore.update(cx, |workspace, cx| workspace.set_restore_session(restore, cx));
+            _ = set_restore.update(cx, |workspace, cx| {
+                workspace.set_restore_session(restore, cx)
+            });
         },
     )
     .default_value(true);
 
     let (get_menu, set_menu) = (this.clone(), this.clone());
     let menu_style = SettingField::dropdown(
-        vec![("icons".into(), "Icons".into()), ("text".into(), "Text menu".into())],
+        vec![
+            ("icons".into(), "Icons".into()),
+            ("text".into(), "Text menu".into()),
+        ],
         move |cx| match current(&get_menu, cx).menu_style {
             MenuStyle::Icons => "icons".into(),
             MenuStyle::Text => "text".into(),

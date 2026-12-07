@@ -132,13 +132,19 @@ impl FileTree {
             .map(|node| {
                 let id = Self::row_id(&node.path);
                 if !node.is_dir {
-                    self.rows.insert(id.clone(), RowKind::File(node.path.clone()));
+                    self.rows
+                        .insert(id.clone(), RowKind::File(node.path.clone()));
                     return TreeItem::new(id, node.name.clone());
                 }
-                self.rows.insert(id.clone(), RowKind::Folder(node.path.clone()));
+                self.rows
+                    .insert(id.clone(), RowKind::Folder(node.path.clone()));
                 let mut children = self.folder_items(&node.path, show_hidden);
                 if children.is_empty() {
-                    let label = if self.is_loaded(&node.path) { "Empty" } else { "Loading…" };
+                    let label = if self.is_loaded(&node.path) {
+                        "Empty"
+                    } else {
+                        "Loading…"
+                    };
                     let placeholder: SharedString = format!("{id}\0placeholder").into();
                     self.rows.insert(placeholder.clone(), RowKind::Placeholder);
                     children.push(TreeItem::new(placeholder, label).disabled(true));
@@ -174,8 +180,23 @@ mod tests {
     #[test]
     fn lists_folders_first_then_files_case_insensitively() {
         let dir = fixture("sort");
-        let names: Vec<String> = list_dir(&dir).unwrap().into_iter().map(|n| n.name).collect();
-        assert_eq!(names, [".git", "docs", "node_modules", "src", ".env", "A.md", "b.txt"]);
+        let names: Vec<String> = list_dir(&dir)
+            .unwrap()
+            .into_iter()
+            .map(|n| n.name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ".git",
+                "docs",
+                "node_modules",
+                "src",
+                ".env",
+                "A.md",
+                "b.txt"
+            ]
+        );
     }
 
     #[test]

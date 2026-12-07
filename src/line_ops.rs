@@ -1,5 +1,5 @@
 //! Editing commands that Kit's editor doesn't have: duplicate, move up and
-//! down, toggle comment, sort lines, join lines, change case, and the save cleanup. 
+//! down, toggle comment, sort lines, join lines, change case, and the save cleanup.
 //! Each returns a single replacement, so the editor can apply it as one undoable edit.
 
 use std::ops::Range;
@@ -45,7 +45,11 @@ pub fn duplicate(text: &str, selection: Range<usize>) -> LineEdit {
     LineEdit {
         range: block.end..block.end,
         text: format!("\n{lines}"),
-        selection: shift(&selection, lines.len() as isize + 1, text.len() + lines.len() + 1),
+        selection: shift(
+            &selection,
+            lines.len() as isize + 1,
+            text.len() + lines.len() + 1,
+        ),
     }
 }
 
@@ -124,8 +128,16 @@ pub fn sort_lines(text: &str, selection: Range<usize>) -> Option<LineEdit> {
     if sorted == text[range.clone()] {
         return None;
     }
-    let selection = if selection.is_empty() { selection } else { range.start..range.start + sorted.len() };
-    Some(LineEdit { range, text: sorted, selection })
+    let selection = if selection.is_empty() {
+        selection
+    } else {
+        range.start..range.start + sorted.len()
+    };
+    Some(LineEdit {
+        range,
+        text: sorted,
+        selection,
+    })
 }
 
 /// Joins the selected lines into one, or the cursor's line with the next.
@@ -160,7 +172,11 @@ pub fn join_lines(text: &str, selection: Range<usize>) -> Option<LineEdit> {
     } else {
         range.start..range.start + joined.len()
     };
-    Some(LineEdit { range, text: joined, selection })
+    Some(LineEdit {
+        range,
+        text: joined,
+        selection,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,7 +189,11 @@ pub enum Case {
 /// Changes the case of the selection, or of the word under the cursor when
 /// nothing is selected. `None` when there's no word or nothing changes.
 pub fn change_case(text: &str, selection: Range<usize>, case: Case) -> Option<LineEdit> {
-    let range = if selection.is_empty() { word_at(text, selection.start) } else { selection.clone() };
+    let range = if selection.is_empty() {
+        word_at(text, selection.start)
+    } else {
+        selection.clone()
+    };
     if range.is_empty() {
         return None;
     }
@@ -192,7 +212,11 @@ pub fn change_case(text: &str, selection: Range<usize>, case: Case) -> Option<Li
     } else {
         range.start..end
     };
-    Some(LineEdit { range, text: changed, selection })
+    Some(LineEdit {
+        range,
+        text: changed,
+        selection,
+    })
 }
 
 fn is_word_char(c: char) -> bool {
@@ -206,7 +230,9 @@ fn word_at(text: &str, offset: usize) -> Range<usize> {
         .take_while(|(_, c)| is_word_char(*c))
         .last()
         .map_or(offset, |(i, _)| i);
-    let end = text[offset..].find(|c: char| !is_word_char(c)).map_or(text.len(), |i| offset + i);
+    let end = text[offset..]
+        .find(|c: char| !is_word_char(c))
+        .map_or(text.len(), |i| offset + i);
     start..end
 }
 
@@ -234,14 +260,26 @@ fn title_case(text: &str) -> String {
 /// `trim_trailing` is off) and adds a final newline when the text doesn't end
 /// with one. One edit spanning the first to the last change, so it's one undo
 /// step. `None` when there's nothing to fix.
-pub fn tidy_whitespace(text: &str, selection: Range<usize>, trim_trailing: bool) -> Option<LineEdit> {
+pub fn tidy_whitespace(
+    text: &str,
+    selection: Range<usize>,
+    trim_trailing: bool,
+) -> Option<LineEdit> {
     let mut changes = Vec::new();
     let mut start = 0;
     let mut last_kept = 0;
     for line in text.split('\n') {
-        let kept = if trim_trailing { line.trim_end_matches([' ', '\t']).len() } else { line.len() };
+        let kept = if trim_trailing {
+            line.trim_end_matches([' ', '\t']).len()
+        } else {
+            line.len()
+        };
         if kept < line.len() {
-            changes.push(Change { at: start + kept, removed: line.len() - kept, inserted: 0 });
+            changes.push(Change {
+                at: start + kept,
+                removed: line.len() - kept,
+                inserted: 0,
+            });
         }
         last_kept = kept;
         start += line.len() + 1;
@@ -249,7 +287,11 @@ pub fn tidy_whitespace(text: &str, selection: Range<usize>, trim_trailing: bool)
     // A last line that's empty (or only whitespace being trimmed) already
     // leaves the text ending in a newline.
     if last_kept > 0 {
-        changes.push(Change { at: text.len(), removed: 0, inserted: 1 });
+        changes.push(Change {
+            at: text.len(),
+            removed: 0,
+            inserted: 1,
+        });
     }
 
     let range = changes.first()?.at..changes.last().map(|change| change.at + change.removed)?;
@@ -265,7 +307,8 @@ pub fn tidy_whitespace(text: &str, selection: Range<usize>, trim_trailing: bool)
     Some(LineEdit {
         range,
         text: replacement,
-        selection: map_offset(selection.start, &changes, true)..map_offset(selection.end, &changes, true),
+        selection: map_offset(selection.start, &changes, true)
+            ..map_offset(selection.end, &changes, true),
     })
 }
 
@@ -274,7 +317,9 @@ fn is_commented(line: &str, comment: Comment) -> bool {
     match comment {
         Comment::Line(prefix) => body.starts_with(prefix),
         Comment::Block(open, close) => {
-            body.len() >= open.len() + close.len() && body.starts_with(open) && body.ends_with(close)
+            body.len() >= open.len() + close.len()
+                && body.starts_with(open)
+                && body.ends_with(close)
         }
     }
 }
@@ -328,14 +373,25 @@ pub fn toggle_comment(text: &str, selection: Range<usize>, comment: Comment) -> 
     })
 }
 
-fn comment_line(line: &str, pos: usize, indent: usize, comment: Comment, out: &mut String, changes: &mut Vec<Change>) {
+fn comment_line(
+    line: &str,
+    pos: usize,
+    indent: usize,
+    comment: Comment,
+    out: &mut String,
+    changes: &mut Vec<Change>,
+) {
     out.push_str(&line[..indent]);
     match comment {
         Comment::Line(prefix) => {
             let marker = format!("{prefix} ");
             out.push_str(&marker);
             out.push_str(&line[indent..]);
-            changes.push(Change { at: pos + indent, removed: 0, inserted: marker.len() });
+            changes.push(Change {
+                at: pos + indent,
+                removed: 0,
+                inserted: marker.len(),
+            });
         }
         Comment::Block(open, close) => {
             let content_end = line.trim_end().len();
@@ -344,13 +400,27 @@ fn comment_line(line: &str, pos: usize, indent: usize, comment: Comment, out: &m
             out.push_str(&line[indent..content_end]);
             out.push_str(&close);
             out.push_str(&line[content_end..]);
-            changes.push(Change { at: pos + indent, removed: 0, inserted: open.len() });
-            changes.push(Change { at: pos + content_end, removed: 0, inserted: close.len() });
+            changes.push(Change {
+                at: pos + indent,
+                removed: 0,
+                inserted: open.len(),
+            });
+            changes.push(Change {
+                at: pos + content_end,
+                removed: 0,
+                inserted: close.len(),
+            });
         }
     }
 }
 
-fn uncomment_line(line: &str, pos: usize, comment: Comment, out: &mut String, changes: &mut Vec<Change>) {
+fn uncomment_line(
+    line: &str,
+    pos: usize,
+    comment: Comment,
+    out: &mut String,
+    changes: &mut Vec<Change>,
+) {
     let lead = line.len() - line.trim_start().len();
     let body = &line[lead..];
     out.push_str(&line[..lead]);
@@ -361,7 +431,11 @@ fn uncomment_line(line: &str, pos: usize, comment: Comment, out: &mut String, ch
                 cut += 1;
             }
             out.push_str(&body[cut..]);
-            changes.push(Change { at: pos + lead, removed: cut, inserted: 0 });
+            changes.push(Change {
+                at: pos + lead,
+                removed: cut,
+                inserted: 0,
+            });
         }
         Comment::Block(open, close) => {
             let content = body.trim_end();
@@ -375,8 +449,16 @@ fn uncomment_line(line: &str, pos: usize, comment: Comment, out: &mut String, ch
             }
             out.push_str(&body[open_cut..close_at]);
             out.push_str(&body[content.len()..]);
-            changes.push(Change { at: pos + lead, removed: open_cut, inserted: 0 });
-            changes.push(Change { at: pos + lead + close_at, removed: content.len() - close_at, inserted: 0 });
+            changes.push(Change {
+                at: pos + lead,
+                removed: open_cut,
+                inserted: 0,
+            });
+            changes.push(Change {
+                at: pos + lead + close_at,
+                removed: content.len() - close_at,
+                inserted: 0,
+            });
         }
     }
 }
@@ -390,53 +472,97 @@ mod tests {
         let mut result = text.to_string();
         result.replace_range(edit.range, &edit.text);
         let Range { start, end } = edit.selection;
-        format!("{}[{}]{}", &result[..start], &result[start..end], &result[end..])
+        format!(
+            "{}[{}]{}",
+            &result[..start],
+            &result[start..end],
+            &result[end..]
+        )
     }
 
     #[test]
     fn joins_the_cursor_line_with_the_next() {
         let text = "fn main() {   \n    call();\n}";
-        assert_eq!(apply(text, join_lines(text, 3..3).unwrap()), "fn main() {[] call();\n}");
-        assert!(join_lines("one\ntwo", 5..5).is_none(), "the last line has nothing to join");
+        assert_eq!(
+            apply(text, join_lines(text, 3..3).unwrap()),
+            "fn main() {[] call();\n}"
+        );
+        assert!(
+            join_lines("one\ntwo", 5..5).is_none(),
+            "the last line has nothing to join"
+        );
     }
 
     #[test]
     fn joins_every_selected_line_and_skips_blank_ones() {
         let text = "  a\n\n  b\n  c\nnext";
         // "a" through "c" selected.
-        assert_eq!(apply(text, join_lines(text, 2..13).unwrap()), "[  a b c]\nnext");
-        assert_eq!(apply("\n  x", join_lines("\n  x", 0..0).unwrap()), "[]x", "no space after an empty line");
+        assert_eq!(
+            apply(text, join_lines(text, 2..13).unwrap()),
+            "[  a b c]\nnext"
+        );
+        assert_eq!(
+            apply("\n  x", join_lines("\n  x", 0..0).unwrap()),
+            "[]x",
+            "no space after an empty line"
+        );
     }
 
     #[test]
     fn sorts_the_selected_lines_ignoring_case() {
         let text = "keep\npear\nApple\nbanana\nlast";
         // "pear" through "banana" selected.
-        assert_eq!(apply(text, sort_lines(text, 5..22).unwrap()), "keep\n[Apple\nbanana\npear]\nlast");
+        assert_eq!(
+            apply(text, sort_lines(text, 5..22).unwrap()),
+            "keep\n[Apple\nbanana\npear]\nlast"
+        );
     }
 
     #[test]
     fn sorts_the_whole_document_with_nothing_selected() {
         let text = "c\na\nb\n";
-        assert_eq!(apply(text, sort_lines(text, 2..2).unwrap()), "a\n[]b\nc\n", "the cursor offset stays");
+        assert_eq!(
+            apply(text, sort_lines(text, 2..2).unwrap()),
+            "a\n[]b\nc\n",
+            "the cursor offset stays"
+        );
         assert!(sort_lines("a\nb\n", 0..0).is_none(), "already sorted");
     }
 
     #[test]
     fn changes_the_case_of_the_selection() {
         let text = "hello wide world";
-        assert_eq!(apply(text, change_case(text, 6..16, Case::Upper).unwrap()), "hello [WIDE WORLD]");
-        assert_eq!(apply(text, change_case(text, 0..16, Case::Title).unwrap()), "[Hello Wide World]");
+        assert_eq!(
+            apply(text, change_case(text, 6..16, Case::Upper).unwrap()),
+            "hello [WIDE WORLD]"
+        );
+        assert_eq!(
+            apply(text, change_case(text, 0..16, Case::Title).unwrap()),
+            "[Hello Wide World]"
+        );
         let shout = "LOUD";
-        assert_eq!(apply(shout, change_case(shout, 0..4, Case::Lower).unwrap()), "[loud]");
+        assert_eq!(
+            apply(shout, change_case(shout, 0..4, Case::Lower).unwrap()),
+            "[loud]"
+        );
     }
 
     #[test]
     fn changes_the_word_under_the_cursor_with_nothing_selected() {
         let text = "let some_name = 1;";
-        assert_eq!(apply(text, change_case(text, 7..7, Case::Upper).unwrap()), "let SOM[]E_NAME = 1;");
-        assert_eq!(apply(text, change_case(text, 13..13, Case::Upper).unwrap()), "let SOME_NAME[] = 1;", "touching the word's end counts");
-        assert!(change_case(text, 15..15, Case::Upper).is_none(), "no word between `=` and the space");
+        assert_eq!(
+            apply(text, change_case(text, 7..7, Case::Upper).unwrap()),
+            "let SOM[]E_NAME = 1;"
+        );
+        assert_eq!(
+            apply(text, change_case(text, 13..13, Case::Upper).unwrap()),
+            "let SOME_NAME[] = 1;",
+            "touching the word's end counts"
+        );
+        assert!(
+            change_case(text, 15..15, Case::Upper).is_none(),
+            "no word between `=` and the space"
+        );
     }
 
     #[test]
@@ -447,37 +573,61 @@ mod tests {
     #[test]
     fn tidy_trims_line_ends_and_adds_a_final_newline() {
         let text = "a  \nb\t\nc";
-        assert_eq!(apply(text, tidy_whitespace(text, 1..1, true).unwrap()), "a[]\nb\nc\n");
+        assert_eq!(
+            apply(text, tidy_whitespace(text, 1..1, true).unwrap()),
+            "a[]\nb\nc\n"
+        );
         // A cursor past the trimmed spaces lands at the new line end.
-        assert_eq!(apply(text, tidy_whitespace(text, 3..3, true).unwrap()), "a[]\nb\nc\n");
-        assert_eq!(apply(text, tidy_whitespace(text, 6..6, true).unwrap()), "a\nb[]\nc\n");
-        assert_eq!(apply(text, tidy_whitespace(text, 7..7, true).unwrap()), "a\nb\n[]c\n");
+        assert_eq!(
+            apply(text, tidy_whitespace(text, 3..3, true).unwrap()),
+            "a[]\nb\nc\n"
+        );
+        assert_eq!(
+            apply(text, tidy_whitespace(text, 6..6, true).unwrap()),
+            "a\nb[]\nc\n"
+        );
+        assert_eq!(
+            apply(text, tidy_whitespace(text, 7..7, true).unwrap()),
+            "a\nb\n[]c\n"
+        );
     }
 
     #[test]
     fn tidy_leaves_clean_text_alone() {
         assert!(tidy_whitespace("a\nb\n", 0..0, true).is_none());
         assert!(tidy_whitespace("", 0..0, true).is_none());
-        assert!(tidy_whitespace("a\n\n", 0..0, true).is_none(), "extra blank lines are kept");
+        assert!(
+            tidy_whitespace("a\n\n", 0..0, true).is_none(),
+            "extra blank lines are kept"
+        );
     }
 
     #[test]
     fn tidy_without_trimming_only_adds_the_newline() {
         let text = "line one  \nline two";
-        assert_eq!(apply(text, tidy_whitespace(text, 0..0, false).unwrap()), "[]line one  \nline two\n");
+        assert_eq!(
+            apply(text, tidy_whitespace(text, 0..0, false).unwrap()),
+            "[]line one  \nline two\n"
+        );
     }
 
     #[test]
     fn tidy_doesnt_double_the_newline_after_a_whitespace_line() {
         let text = "a\n   ";
-        assert_eq!(apply(text, tidy_whitespace(text, 0..0, true).unwrap()), "[]a\n");
+        assert_eq!(
+            apply(text, tidy_whitespace(text, 0..0, true).unwrap()),
+            "[]a\n"
+        );
     }
 
     #[test]
     fn duplicates_the_cursor_line_and_follows_it() {
         let text = "one\ntwo\nthree";
         assert_eq!(apply(text, duplicate(text, 5..5)), "one\ntwo\nt[]wo\nthree");
-        assert_eq!(apply(text, duplicate(text, 10..10)), "one\ntwo\nthree\nth[]ree");
+        assert_eq!(
+            apply(text, duplicate(text, 10..10)),
+            "one\ntwo\nthree\nth[]ree"
+        );
     }
 
     #[test]
@@ -499,7 +649,10 @@ mod tests {
     #[test]
     fn moves_a_selected_block_past_its_neighbor() {
         let text = "a\nb\nc\nd\n";
-        assert_eq!(apply(text, move_down(text, 2..6).unwrap()), "a\nd\n[b\nc\n]");
+        assert_eq!(
+            apply(text, move_down(text, 2..6).unwrap()),
+            "a\nd\n[b\nc\n]"
+        );
         assert_eq!(apply(text, move_up(text, 2..6).unwrap()), "[b\nc\n]a\nd\n");
     }
 
@@ -553,7 +706,12 @@ mod tests {
         let edit = toggle_comment(text, 0..text.len(), Comment::Block("<!--", "-->")).unwrap();
         assert_eq!(edit.text, "<!-- <p>hi</p> -->\n<!--   <b>yo</b> -->");
 
-        let back = toggle_comment(&edit.text, 0..edit.text.len(), Comment::Block("<!--", "-->")).unwrap();
+        let back = toggle_comment(
+            &edit.text,
+            0..edit.text.len(),
+            Comment::Block("<!--", "-->"),
+        )
+        .unwrap();
         assert_eq!(back.text, text);
     }
 

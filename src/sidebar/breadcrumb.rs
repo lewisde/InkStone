@@ -77,7 +77,10 @@ mod tests {
 
     #[test]
     fn a_sibling_with_a_matching_prefix_is_not_under_home() {
-        let crumbs = crumbs(Path::new("/home/pinkish/notes"), Some(Path::new("/home/pink")));
+        let crumbs = crumbs(
+            Path::new("/home/pinkish/notes"),
+            Some(Path::new("/home/pink")),
+        );
         assert_eq!(labels(&crumbs), ["/", "home", "pinkish", "notes"]);
     }
 

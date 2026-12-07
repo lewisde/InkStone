@@ -111,8 +111,12 @@ impl Sidebar {
     }
 
     fn expand_row(&mut self, id: &SharedString, expanded: bool, cx: &mut Context<Self>) {
-        let Some(tree) = self.tree.as_mut() else { return };
-        let Some(RowKind::Folder(dir)) = tree.row(id).cloned() else { return };
+        let Some(tree) = self.tree.as_mut() else {
+            return;
+        };
+        let Some(RowKind::Folder(dir)) = tree.row(id).cloned() else {
+            return;
+        };
         tree.set_expanded(&dir, expanded);
         if expanded && !tree.is_loaded(&dir) {
             self.load_dir(dir, cx);
@@ -132,9 +136,16 @@ impl Sidebar {
         .detach();
     }
 
-    fn apply_listing(&mut self, dir: PathBuf, result: std::io::Result<Vec<file_tree::Node>>, cx: &mut Context<Self>) {
+    fn apply_listing(
+        &mut self,
+        dir: PathBuf,
+        result: std::io::Result<Vec<file_tree::Node>>,
+        cx: &mut Context<Self>,
+    ) {
         // The folder may have been closed or swapped while the read ran.
-        let Some(tree) = self.tree.as_mut() else { return };
+        let Some(tree) = self.tree.as_mut() else {
+            return;
+        };
         if !dir.starts_with(tree.root()) {
             return;
         }
@@ -157,7 +168,9 @@ impl Sidebar {
 
     /// Rescans loaded folders touched by a batch of file events.
     fn rescan_changed(&mut self, changed: HashSet<PathBuf>, cx: &mut Context<Self>) {
-        let Some(tree) = self.tree.as_ref() else { return };
+        let Some(tree) = self.tree.as_ref() else {
+            return;
+        };
         let dirs: HashSet<PathBuf> = changed
             .iter()
             .flat_map(|path| [Some(path.clone()), path.parent().map(Path::to_path_buf)])
@@ -196,7 +209,11 @@ impl Sidebar {
     /// Rebuilds the tree rows from the model, keeping the selection.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let show_hidden = self.show_hidden;
-        let items = self.tree.as_mut().map(|tree| tree.items(show_hidden)).unwrap_or_default();
+        let items = self
+            .tree
+            .as_mut()
+            .map(|tree| tree.items(show_hidden))
+            .unwrap_or_default();
         self.tree_state.update(cx, |state, cx| {
             let selected = state.selected_item().map(|item| item.id.clone());
             state.set_items(items, cx);
@@ -208,10 +225,17 @@ impl Sidebar {
     }
 
     fn open_selected(&mut self, _: &OpenSelected, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.tree_state.read(cx).selected_item().map(|item| item.id.clone()) else {
+        let Some(id) = self
+            .tree_state
+            .read(cx)
+            .selected_item()
+            .map(|item| item.id.clone())
+        else {
             return;
         };
-        let Some(tree) = self.tree.as_mut() else { return };
+        let Some(tree) = self.tree.as_mut() else {
+            return;
+        };
         match tree.row(&id).cloned() {
             Some(RowKind::File(path)) => cx.emit(SidebarEvent::OpenFile(path)),
             Some(RowKind::Folder(dir)) => {

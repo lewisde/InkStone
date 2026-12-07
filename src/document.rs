@@ -179,7 +179,9 @@ pub fn load(path: &Path) -> io::Result<Loaded> {
 
 /// A file's modified time, or `None` if it's missing or the filesystem doesn't say.
 pub fn modified(path: &Path) -> Option<SystemTime> {
-    std::fs::metadata(path).and_then(|meta| meta.modified()).ok()
+    std::fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
 }
 
 /// Whether the file has hard links besides this one. Replacing the file would
@@ -239,7 +241,11 @@ pub fn write_text(path: &Path, text: &str, line_ending: LineEnding) -> io::Resul
 
 /// Writes `bytes` to a hidden temp file beside `target` and renames it into place.
 /// Returns `Ok(false)` without touching `target` if the new file can't keep its owner.
-fn write_replacing(target: &Path, bytes: &[u8], existing: Option<&fs::Metadata>) -> io::Result<bool> {
+fn write_replacing(
+    target: &Path,
+    bytes: &[u8],
+    existing: Option<&fs::Metadata>,
+) -> io::Result<bool> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = match target.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,
@@ -317,10 +323,16 @@ mod tests {
         assert_eq!(read_text(&text).unwrap(), "héllo\r\nworld\n");
 
         let binary = temp_file("bin.dat", &[0x50, 0x00, 0x51]);
-        assert_eq!(read_text(&binary).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert_eq!(
+            read_text(&binary).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
 
         let latin1 = temp_file("latin1.txt", &[0x63, 0x61, 0x66, 0xe9]);
-        assert_eq!(read_text(&latin1).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert_eq!(
+            read_text(&latin1).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
     }
 
     #[test]
@@ -374,7 +386,10 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o750)).unwrap();
 
         write_text(&path, "echo bye\n", LineEnding::Lf).unwrap();
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o750);
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o750
+        );
     }
 
     #[cfg(unix)]
@@ -387,7 +402,12 @@ mod tests {
         unix_fs::symlink(&real, &link).unwrap();
 
         write_text(&link, "after\n", LineEnding::Lf).unwrap();
-        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(
+            fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
         assert_eq!(fs::read_to_string(&real).unwrap(), "after\n");
         assert_eq!(entries(&dir), ["link.txt", "real.txt"]);
     }
@@ -403,7 +423,10 @@ mod tests {
 
         write_text(&one, "after\n", LineEnding::Lf).unwrap();
         assert_eq!(fs::read_to_string(&two).unwrap(), "after\n");
-        assert_eq!(fs::metadata(&one).unwrap().ino(), fs::metadata(&two).unwrap().ino());
+        assert_eq!(
+            fs::metadata(&one).unwrap().ino(),
+            fs::metadata(&two).unwrap().ino()
+        );
     }
 
     #[test]
@@ -439,6 +462,9 @@ mod tests {
     fn untitled_documents_are_numbered_after_the_first() {
         assert_eq!(Document::untitled(1).display_name(), "Untitled");
         assert_eq!(Document::untitled(3).display_name(), "Untitled 3");
-        assert_eq!(Document::from_path(PathBuf::from("/a/b.rs")).untitled_number(), None);
+        assert_eq!(
+            Document::from_path(PathBuf::from("/a/b.rs")).untitled_number(),
+            None
+        );
     }
 }

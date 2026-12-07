@@ -30,10 +30,10 @@ use gpui_kit::*;
 use crate::single_instance::{Claim, Request};
 use crate::storage::Storage;
 use crate::workspace::{
-    CloseTab, FindInFiles, FindNext, FindPrevious, GoToLine, NewFile, NextTab, Open, OpenFolder,
-    OpenSettings, PreviousTab, QuickOpen, Quit, ReopenClosedTab, Save, SaveAs, ToggleCommandPalette,
-    ToggleMinimap, TogglePreview, ToggleSidebar, ToggleWhitespace, ToggleWordWrap, Workspace, Build,
-    DuplicateLine, JoinLines, MoveLineDown, MoveLineUp, ToggleComment,
+    Build, CloseTab, DuplicateLine, FindInFiles, FindNext, FindPrevious, GoToLine, JoinLines,
+    MoveLineDown, MoveLineUp, NewFile, NextTab, Open, OpenFolder, OpenSettings, PreviousTab,
+    QuickOpen, Quit, ReopenClosedTab, Save, SaveAs, ToggleCommandPalette, ToggleComment,
+    ToggleMinimap, TogglePreview, ToggleSidebar, ToggleWhitespace, ToggleWordWrap, Workspace,
 };
 
 const APP_ID: &str = "dev.pinkpixel.Slate";
@@ -151,7 +151,9 @@ fn main() {
             ..TitleBar::window_options()
         };
 
-        let opened = open_window(options, cx, |window, cx| cx.new(|cx| Workspace::new(storage, window, cx)));
+        let opened = open_window(options, cx, |window, cx| {
+            cx.new(|cx| Workspace::new(storage, window, cx))
+        });
         let (window, workspace) = match opened {
             Ok(opened) => opened,
             Err(err) => {
@@ -273,9 +275,7 @@ fn build_menus() -> Vec<Menu> {
             MenuItem::action("Previous Tab", PreviousTab),
             MenuItem::action("Reopen Closed Tab", ReopenClosedTab),
         ]),
-        Menu::new("Preferences").items([
-            MenuItem::action("Settings...", OpenSettings),
-        ]),
+        Menu::new("Preferences").items([MenuItem::action("Settings...", OpenSettings)]),
     ]
 }
 fn activation_token() -> Option<String> {
@@ -335,7 +335,6 @@ fn window_error_message(err: &str) -> String {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     // Import explicitly: the crate-root `use gpui_kit::*` brings GPUI's `test`
@@ -361,7 +360,10 @@ mod tests {
     fn paths_are_opened_in_order() {
         match parse(&["notes.md", "src/main.rs"]) {
             Ok(Command::Run(paths)) => {
-                assert_eq!(paths, vec![PathBuf::from("notes.md"), PathBuf::from("src/main.rs")]);
+                assert_eq!(
+                    paths,
+                    vec![PathBuf::from("notes.md"), PathBuf::from("src/main.rs")]
+                );
             }
             _ => panic!("expected paths"),
         }
@@ -387,6 +389,9 @@ mod tests {
 
     #[test]
     fn unknown_option_is_an_error() {
-        assert_eq!(parse(&["--versoin"]).err(), Some(OsString::from("--versoin")));
+        assert_eq!(
+            parse(&["--versoin"]).err(),
+            Some(OsString::from("--versoin"))
+        );
     }
 }

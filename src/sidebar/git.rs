@@ -54,7 +54,11 @@ impl GitMarker {
     }
 
     fn merge(self, other: Self) -> Self {
-        if self.priority() >= other.priority() { self } else { other }
+        if self.priority() >= other.priority() {
+            self
+        } else {
+            other
+        }
     }
 }
 
@@ -93,7 +97,11 @@ fn git_root(dir: &Path) -> Option<PathBuf> {
         return None;
     }
     let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if root.is_empty() { None } else { Some(PathBuf::from(root)) }
+    if root.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(root))
+    }
 }
 
 /// Returns git status keyed by absolute path, including propagated markers
@@ -122,7 +130,9 @@ pub(crate) fn status_map(dir: &Path) -> HashMap<PathBuf, GitChange> {
         }
         let x = entry[0];
         let y = entry[1];
-        let Some(marker) = marker_for_xy(x, y) else { continue };
+        let Some(marker) = marker_for_xy(x, y) else {
+            continue;
+        };
         // entry is "XY path" (path starts at byte 3)
         let path_bytes = &entry[3..];
         let path = root.join(PathBuf::from(String::from_utf8_lossy(path_bytes).as_ref()));
@@ -147,10 +157,11 @@ fn numstats(root: &Path) -> HashMap<PathBuf, DiffStat> {
         .current_dir(root)
         .output();
     if let Ok(out) = head
-        && out.status.success() {
-            collect_numstat(&out.stdout, root, &mut stats);
-            return stats;
-        }
+        && out.status.success()
+    {
+        collect_numstat(&out.stdout, root, &mut stats);
+        return stats;
+    }
     for args in [
         &["diff", "--numstat", "-z"][..],
         &["diff", "--cached", "--numstat", "-z"][..],
@@ -175,7 +186,8 @@ fn collect_numstat(bytes: &[u8], root: &Path, stats: &mut HashMap<PathBuf, DiffS
             continue;
         }
         let mut fields = entry.splitn(3, |b| *b == b'\t');
-        let (Some(added), Some(removed), Some(path)) = (fields.next(), fields.next(), fields.next())
+        let (Some(added), Some(removed), Some(path)) =
+            (fields.next(), fields.next(), fields.next())
         else {
             continue;
         };
@@ -201,11 +213,19 @@ fn parse_count(bytes: &[u8]) -> Option<u64> {
     std::str::from_utf8(bytes).ok()?.parse().ok()
 }
 
-fn insert_with_ancestors(map: &mut HashMap<PathBuf, GitChange>, root: &Path, path: PathBuf, change: GitChange) {
+fn insert_with_ancestors(
+    map: &mut HashMap<PathBuf, GitChange>,
+    root: &Path,
+    path: PathBuf,
+    change: GitChange,
+) {
     map.entry(path.clone())
         .and_modify(|m| *m = merge_change(*m, change))
         .or_insert(change);
-    let marker = GitChange { marker: change.marker, stat: None };
+    let marker = GitChange {
+        marker: change.marker,
+        stat: None,
+    };
     let mut cur = path.parent();
     while let Some(dir) = cur {
         map.entry(dir.to_path_buf())
@@ -261,7 +281,10 @@ mod tests {
 
         assert_eq!(
             stats.get(&root.join("src/a.rs")),
-            Some(&DiffStat { added: 3, removed: 1 })
+            Some(&DiffStat {
+                added: 3,
+                removed: 1
+            })
         );
         assert_eq!(stats.get(&root.join("new.rs")), Some(&DiffStat::default()));
         assert!(!stats.contains_key(&root.join("image.png")));
@@ -276,7 +299,10 @@ mod tests {
 
         assert_eq!(
             stats.get(&root.join("a.rs")),
-            Some(&DiffStat { added: 3, removed: 4 })
+            Some(&DiffStat {
+                added: 3,
+                removed: 4
+            })
         );
     }
 
@@ -316,7 +342,13 @@ mod tests {
 
         let a = entry("src/a.rs").unwrap();
         assert_eq!(a.marker, GitMarker::Modified);
-        assert_eq!(a.stat, Some(DiffStat { added: 2, removed: 1 }));
+        assert_eq!(
+            a.stat,
+            Some(DiffStat {
+                added: 2,
+                removed: 1
+            })
+        );
 
         let new = entry("src/new.rs").unwrap();
         assert_eq!(new.marker, GitMarker::Untracked);

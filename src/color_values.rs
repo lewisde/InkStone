@@ -72,7 +72,9 @@ pub fn scan(text: &str) -> Vec<ColorLine> {
 
 /// The color whose range contains `offset` (its edges included).
 pub fn at_offset(lines: &[ColorLine], offset: usize) -> Option<&ColorValue> {
-    let line = lines.iter().find(|line| (line.start..=line.end).contains(&offset))?;
+    let line = lines
+        .iter()
+        .find(|line| (line.start..=line.end).contains(&offset))?;
     line.colors
         .iter()
         .find(|color| (color.range.start..=color.range.end).contains(&offset))
@@ -113,7 +115,10 @@ fn parse_hex(line: &str, at: usize, before: Option<u8>) -> Option<(usize, Rgba, 
     if before.is_some_and(|b| is_word(b) || b == b'&' || b == b'#') {
         return None;
     }
-    let digits = line[at + 1..].bytes().take_while(u8::is_ascii_hexdigit).count();
+    let digits = line[at + 1..]
+        .bytes()
+        .take_while(u8::is_ascii_hexdigit)
+        .count();
     if !matches!(digits, 3 | 4 | 6 | 8) {
         return None;
     }
@@ -127,10 +132,26 @@ fn parse_hex(line: &str, at: usize, before: Option<u8>) -> Option<(usize, Rgba, 
         Some(if width == 1 { value * 17 } else { value } as f32 / 255.)
     };
     let width = if digits <= 4 { 1 } else { 2 };
-    let alpha = if digits == 4 || digits == 8 { channel(3, width)? } else { 1. };
-    let rgba = [channel(0, width)?, channel(1, width)?, channel(2, width)?, alpha];
+    let alpha = if digits == 4 || digits == 8 {
+        channel(3, width)?
+    } else {
+        1.
+    };
+    let rgba = [
+        channel(0, width)?,
+        channel(1, width)?,
+        channel(2, width)?,
+        alpha,
+    ];
     let upper = hex.bytes().any(|b| b.is_ascii_uppercase());
-    Some((1 + digits, rgba, Format::Hex { digits: digits as u8, upper }))
+    Some((
+        1 + digits,
+        rgba,
+        Format::Hex {
+            digits: digits as u8,
+            upper,
+        },
+    ))
 }
 
 /// `rgb(...)`, `rgba(...)`, `hsl(...)`, or `hsla(...)` with plain numbers.
@@ -147,7 +168,11 @@ fn parse_function(line: &str, at: usize, before: Option<u8>) -> Option<(usize, R
         "hsl" | "hsla" => true,
         _ => return None,
     };
-    let close = rest[open..].bytes().take(MAX_FUNCTION_LEN).position(|b| b == b')')? + open;
+    let close = rest[open..]
+        .bytes()
+        .take(MAX_FUNCTION_LEN)
+        .position(|b| b == b')')?
+        + open;
     let inner = &rest[open + 1..close];
     let commas = inner.contains(',');
     let parts: Vec<&str> = inner
@@ -167,7 +192,12 @@ fn parse_function(line: &str, at: usize, before: Option<u8>) -> Option<(usize, R
         let [r, g, b] = hsl_to_rgb(hue, fraction(parts[1], 100.)?, fraction(parts[2], 100.)?);
         [r, g, b, alpha]
     } else {
-        [fraction(parts[0], 255.)?, fraction(parts[1], 255.)?, fraction(parts[2], 255.)?, alpha]
+        [
+            fraction(parts[0], 255.)?,
+            fraction(parts[1], 255.)?,
+            fraction(parts[2], 255.)?,
+            alpha,
+        ]
     };
     let format = Format::Function {
         name: name.to_string(),
@@ -218,7 +248,11 @@ fn rgb_to_hsl([r, g, b]: [f32; 3]) -> [f32; 3] {
     if d == 0. {
         return [0., 0., l];
     }
-    let s = if l > 0.5 { d / (2. - max - min) } else { d / (max + min) };
+    let s = if l > 0.5 {
+        d / (2. - max - min)
+    } else {
+        d / (max + min)
+    };
     let h = if max == r {
         (g - b) / d + if g < b { 6. } else { 0. }
     } else if max == g {
@@ -241,11 +275,18 @@ pub fn format(rgba: Rgba, format: &Format) -> String {
             let with_alpha = !opaque || matches!(digits, 4 | 8);
             let count = if with_alpha { 4 } else { 3 };
             let hex: String = if short_fits && matches!(digits, 3 | 4) {
-                bytes[..count].iter().map(|b| format!("{:x}", b / 17)).collect()
+                bytes[..count]
+                    .iter()
+                    .map(|b| format!("{:x}", b / 17))
+                    .collect()
             } else {
                 bytes[..count].iter().map(|b| format!("{b:02x}")).collect()
             };
-            let hex = if *upper { hex.to_ascii_uppercase() } else { hex };
+            let hex = if *upper {
+                hex.to_ascii_uppercase()
+            } else {
+                hex
+            };
             format!("#{hex}")
         }
         Format::Function {
@@ -268,7 +309,11 @@ pub fn format(rgba: Rgba, format: &Format) -> String {
             let with_alpha = *alpha || !opaque;
             // `rgb(1, 2, 3, 0.5)` isn't valid in older CSS, so commas get `rgba`.
             if with_alpha && *commas && !name.to_ascii_lowercase().ends_with('a') {
-                let a = if name.bytes().all(|b| b.is_ascii_uppercase()) { "A" } else { "a" };
+                let a = if name.bytes().all(|b| b.is_ascii_uppercase()) {
+                    "A"
+                } else {
+                    "a"
+                };
                 name.push_str(a);
             }
             let alpha_text = format!("{}", (rgba[3].clamp(0., 1.) * 100.).round() / 100.);
@@ -314,8 +359,14 @@ mod tests {
 
     #[test]
     fn skips_hex_that_isnt_a_color() {
-        assert!(found("#12345 #1234567 #ggg").is_empty(), "wrong lengths and non-hex");
-        assert!(found("&#123; a#fff #fffz ##fff").is_empty(), "entities and glued words");
+        assert!(
+            found("#12345 #1234567 #ggg").is_empty(),
+            "wrong lengths and non-hex"
+        );
+        assert!(
+            found("&#123; a#fff #fffz ##fff").is_empty(),
+            "entities and glued words"
+        );
         assert!(found("#[derive(Debug)]").is_empty());
     }
 
@@ -324,10 +375,19 @@ mod tests {
         let text = "rgb(255, 0, 0) rgba(0,0,0,.5) rgb(0 128 255 / 50%) hsl(120deg 100% 50%) HSLA(0, 0%, 100%, 1)";
         assert_eq!(
             found(text),
-            ["rgb(255, 0, 0)", "rgba(0,0,0,.5)", "rgb(0 128 255 / 50%)", "hsl(120deg 100% 50%)", "HSLA(0, 0%, 100%, 1)"]
+            [
+                "rgb(255, 0, 0)",
+                "rgba(0,0,0,.5)",
+                "rgb(0 128 255 / 50%)",
+                "hsl(120deg 100% 50%)",
+                "HSLA(0, 0%, 100%, 1)"
+            ]
         );
         assert!(close(only("hsl(120, 100%, 50%)").rgba, [0., 1., 0., 1.]));
-        assert!(close(only("rgb(0 128 255 / 50%)").rgba, [0., 0.502, 1., 0.5]));
+        assert!(close(
+            only("rgb(0 128 255 / 50%)").rgba,
+            [0., 0.502, 1., 0.5]
+        ));
     }
 
     #[test]
@@ -343,7 +403,11 @@ mod tests {
         assert_eq!(lines[0].colors[0].range, 13..17);
         assert_eq!(lines[1].colors.len(), 2);
         assert_eq!(at_offset(&lines, 15).unwrap().range, 13..17);
-        assert_eq!(at_offset(&lines, 17).unwrap().range, 13..17, "the end edge counts");
+        assert_eq!(
+            at_offset(&lines, 17).unwrap().range,
+            13..17,
+            "the end edge counts"
+        );
         assert!(at_offset(&lines, 2).is_none());
     }
 
@@ -352,10 +416,22 @@ mod tests {
         let red = [1., 0., 0., 1.];
         let teal = [0.259, 0.643, 0.812, 1.];
         assert_eq!(format(red, &only("#ABC").format), "#F00");
-        assert_eq!(format(teal, &only("#abc").format), "#42a4cf", "too fine for 3 digits");
+        assert_eq!(
+            format(teal, &only("#abc").format),
+            "#42a4cf",
+            "too fine for 3 digits"
+        );
         assert_eq!(format(teal, &only("#123456").format), "#42a4cf");
-        assert_eq!(format([1., 0., 0., 0.5], &only("#123456").format), "#ff000080", "alpha added");
-        assert_eq!(format(red, &only("#11223344").format), "#ff0000ff", "alpha kept");
+        assert_eq!(
+            format([1., 0., 0., 0.5], &only("#123456").format),
+            "#ff000080",
+            "alpha added"
+        );
+        assert_eq!(
+            format(red, &only("#11223344").format),
+            "#ff0000ff",
+            "alpha kept"
+        );
     }
 
     #[test]
@@ -363,11 +439,26 @@ mod tests {
         let red = [1., 0., 0., 1.];
         let half = [1., 0., 0., 0.5];
         assert_eq!(format(red, &only("rgb(1, 2, 3)").format), "rgb(255, 0, 0)");
-        assert_eq!(format(half, &only("rgb(1, 2, 3)").format), "rgba(255, 0, 0, 0.5)");
-        assert_eq!(format(half, &only("rgb(1 2 3)").format), "rgb(255 0 0 / 0.5)");
-        assert_eq!(format(red, &only("rgba(1,2,3,0.2)").format), "rgba(255, 0, 0, 1)");
-        assert_eq!(format(red, &only("hsl(10 20% 30%)").format), "hsl(0 100% 50%)");
-        assert_eq!(format([0., 1., 0., 1.], &only("HSL(1, 2%, 3%)").format), "HSL(120, 100%, 50%)");
+        assert_eq!(
+            format(half, &only("rgb(1, 2, 3)").format),
+            "rgba(255, 0, 0, 0.5)"
+        );
+        assert_eq!(
+            format(half, &only("rgb(1 2 3)").format),
+            "rgb(255 0 0 / 0.5)"
+        );
+        assert_eq!(
+            format(red, &only("rgba(1,2,3,0.2)").format),
+            "rgba(255, 0, 0, 1)"
+        );
+        assert_eq!(
+            format(red, &only("hsl(10 20% 30%)").format),
+            "hsl(0 100% 50%)"
+        );
+        assert_eq!(
+            format([0., 1., 0., 1.], &only("HSL(1, 2%, 3%)").format),
+            "HSL(120, 100%, 50%)"
+        );
     }
 
     #[test]
@@ -375,7 +466,10 @@ mod tests {
         for rgb in [[0.2, 0.4, 0.6], [1., 1., 1.], [0.9, 0.1, 0.5]] {
             let [h, s, l] = rgb_to_hsl(rgb);
             let back = hsl_to_rgb(h, s, l);
-            assert!(rgb.iter().zip(back).all(|(a, b)| (a - b).abs() < 0.001), "{rgb:?} -> {back:?}");
+            assert!(
+                rgb.iter().zip(back).all(|(a, b)| (a - b).abs() < 0.001),
+                "{rgb:?} -> {back:?}"
+            );
         }
     }
 }

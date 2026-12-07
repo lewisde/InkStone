@@ -39,10 +39,7 @@ impl RenderKey {
             cursor: state.cursor(),
             selection: (selection.start, selection.end),
             text_len: state.text().len(),
-            scroll: (
-                f32::from(scroll.x).to_bits(),
-                f32::from(scroll.y).to_bits(),
-            ),
+            scroll: (f32::from(scroll.x).to_bits(), f32::from(scroll.y).to_bits()),
             visible: visible.map(|rows| (rows.start, rows.end)),
         }
     }
@@ -236,7 +233,10 @@ impl Buffer {
     pub(super) fn aria_label(&self) -> SharedString {
         let dirty = self.document.is_dirty();
         let mut cached = self.aria_label.borrow_mut();
-        if cached.as_ref().is_none_or(|(_, was_dirty)| *was_dirty != dirty) {
+        if cached
+            .as_ref()
+            .is_none_or(|(_, was_dirty)| *was_dirty != dirty)
+        {
             let text: SharedString = aria_label_for(&self.label, dirty).into();
             *cached = Some((text.clone(), dirty));
             return text;
@@ -277,7 +277,8 @@ impl Buffer {
     fn apply_indent(&mut self, indent: Indent, source: IndentSource, cx: &mut App) {
         self.indent = indent;
         self.indent_source = source;
-        self.editor.update(cx, |state, cx| state.set_tab_size(tab_size(indent), cx));
+        self.editor
+            .update(cx, |state, cx| state.set_tab_size(tab_size(indent), cx));
     }
 
     /// Words in the text, once the background count for the current text is

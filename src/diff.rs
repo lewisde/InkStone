@@ -135,7 +135,9 @@ fn lcs_ops(a: &[&str], b: &[&str]) -> Vec<Op> {
             ops.push(Op::Same);
             i += 1;
             j += 1;
-        } else if j == b.len() || (i < a.len() && table[(i + 1) * width + j] >= table[i * width + j + 1]) {
+        } else if j == b.len()
+            || (i < a.len() && table[(i + 1) * width + j] >= table[i * width + j + 1])
+        {
             ops.push(Op::Removed);
             i += 1;
         } else {
@@ -171,7 +173,13 @@ mod tests {
         let old: String = (1..=30).map(|n| format!("{n}\n")).collect();
         let new: String = (1..=30)
             .filter(|&n| n != 28)
-            .map(|n| if n == 3 { "three\n".to_string() } else { format!("{n}\n") })
+            .map(|n| {
+                if n == 3 {
+                    "three\n".to_string()
+                } else {
+                    format!("{n}\n")
+                }
+            })
             .collect();
         let diff = unified(&old, &new, "a", "b").unwrap();
         assert_eq!(diff.matches("@@ -").count(), 2);
@@ -181,8 +189,15 @@ mod tests {
 
     #[test]
     fn insertions_into_empty_and_only_newline_changes() {
-        assert_eq!(unified("", "hi\n", "a", "b").unwrap(), "--- a\n+++ b\n@@ -0,0 +1,1 @@\n+hi\n");
-        assert!(unified("x", "x\n", "a", "b").unwrap().contains("final newline"));
+        assert_eq!(
+            unified("", "hi\n", "a", "b").unwrap(),
+            "--- a\n+++ b\n@@ -0,0 +1,1 @@\n+hi\n"
+        );
+        assert!(
+            unified("x", "x\n", "a", "b")
+                .unwrap()
+                .contains("final newline")
+        );
     }
 
     #[test]

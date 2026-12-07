@@ -54,7 +54,8 @@ thread_local! {
 pub fn theme_cycle(theme: &Theme) -> Rc<Vec<Hsla>> {
     THEME_CYCLE.with(|cache| {
         let mut cache = cache.borrow_mut();
-    let highlight_any: std::sync::Arc<dyn std::any::Any> = theme.highlight_theme.clone() as std::sync::Arc<dyn std::any::Any>;
+        let highlight_any: std::sync::Arc<dyn std::any::Any> =
+            theme.highlight_theme.clone() as std::sync::Arc<dyn std::any::Any>;
         if let Some(cached) = cache.as_ref()
             && std::sync::Arc::ptr_eq(&cached.theme, &highlight_any)
         {
@@ -72,15 +73,24 @@ pub fn theme_cycle(theme: &Theme) -> Rc<Vec<Hsla>> {
 fn build_theme_cycle(theme: &Theme) -> Vec<Hsla> {
     let mut colors: Vec<Hsla> = Vec::new();
     for name in CYCLE_SYNTAX {
-        let Some(color) = theme.highlight_theme.style(name).and_then(|style| style.color) else {
+        let Some(color) = theme
+            .highlight_theme
+            .style(name)
+            .and_then(|style| style.color)
+        else {
             continue;
         };
-        if !looks_same(color, theme.foreground) && !colors.iter().any(|seen| looks_same(*seen, color)) {
+        if !looks_same(color, theme.foreground)
+            && !colors.iter().any(|seen| looks_same(*seen, color))
+        {
             colors.push(color);
         }
     }
     if colors.len() < 3 {
-        colors = TabColor::PRESETS.iter().map(|preset| preset.resolve(theme)).collect();
+        colors = TabColor::PRESETS
+            .iter()
+            .map(|preset| preset.resolve(theme))
+            .collect();
     }
     colors
 }
@@ -163,7 +173,20 @@ mod tests {
         assert!(looks_same(orange, Hsla::parse_hex("#E29874").unwrap()));
         assert!(!looks_same(orange, Hsla::parse_hex("#76BA53").unwrap()));
         // Hue wraps around: deep red at both ends of the circle.
-        assert!(looks_same(Hsla { h: 0.995, s: 0.7, l: 0.5, a: 1. }, Hsla { h: 0.005, s: 0.7, l: 0.5, a: 1. }));
+        assert!(looks_same(
+            Hsla {
+                h: 0.995,
+                s: 0.7,
+                l: 0.5,
+                a: 1.
+            },
+            Hsla {
+                h: 0.005,
+                s: 0.7,
+                l: 0.5,
+                a: 1.
+            }
+        ));
     }
 
     #[test]

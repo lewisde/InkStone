@@ -249,7 +249,12 @@ mod tests {
     fn every_bundled_theme_parses() {
         let mut names = Vec::new();
         for source in BUNDLED {
-            names.extend(parse_set(source).unwrap().into_iter().map(|theme| theme.name.clone()));
+            names.extend(
+                parse_set(source)
+                    .unwrap()
+                    .into_iter()
+                    .map(|theme| theme.name.clone()),
+            );
         }
         assert!(names.iter().any(|name| name == DEFAULT_THEME_NAME));
         assert!(names.iter().any(|name| name == "Slate Blue"));

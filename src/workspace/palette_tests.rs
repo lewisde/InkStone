@@ -2,8 +2,8 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, TestAppContext};
 
-use super::{KEY_CONTEXT, NewFile, Workspace};
 use super::tests::{open_workspace, press, test_dir, type_text};
+use super::{KEY_CONTEXT, NewFile, Workspace};
 
 fn palette_open(cx: &mut TestAppContext, handle: AnyWindowHandle) -> bool {
     cx.update_window(handle, |_, window, cx| window.has_active_dialog(cx))
@@ -59,10 +59,14 @@ fn shortcut_hints_resolve_from_inside_the_palette(cx: &mut TestAppContext) {
     press(cx, handle, "secondary-shift-p");
     let hint = cx
         .update_window(handle, |_, window, _| {
-            Kbd::binding_for_action(&NewFile, Some(KEY_CONTEXT), window).map(|kbd| format!("{kbd:?}"))
+            Kbd::binding_for_action(&NewFile, Some(KEY_CONTEXT), window)
+                .map(|kbd| format!("{kbd:?}"))
         })
         .unwrap();
-    assert!(hint.is_some_and(|hint| hint.contains("\"n\"")), "Ctrl+N shows next to New File");
+    assert!(
+        hint.is_some_and(|hint| hint.contains("\"n\"")),
+        "Ctrl+N shows next to New File"
+    );
 }
 
 #[gpui_kit::test]
@@ -79,6 +83,13 @@ fn quick_open_lists_recent_files_when_there_is_no_folder(cx: &mut TestAppContext
     assert_eq!(matches, [file.to_string_lossy().into_owned()]);
 
     press(cx, handle, "enter");
-    let opened = cx.update(|cx| workspace.read(cx).active_buffer().document.path().map(|p| p.to_path_buf()));
+    let opened = cx.update(|cx| {
+        workspace
+            .read(cx)
+            .active_buffer()
+            .document
+            .path()
+            .map(|p| p.to_path_buf())
+    });
     assert_eq!(opened, Some(file));
 }

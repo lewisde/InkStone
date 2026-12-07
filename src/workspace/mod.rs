@@ -13,8 +13,8 @@ mod go_to_line;
 mod links;
 mod minimap;
 mod palette;
-mod preview;
 mod prefs;
+mod preview;
 mod quick_open;
 mod session;
 mod settings_panel;
@@ -24,44 +24,46 @@ mod unsaved;
 mod word_complete;
 
 #[cfg(test)]
+mod color_swatch_tests;
+#[cfg(test)]
+mod disk_tests;
+#[cfg(test)]
+mod editing_tests;
+#[cfg(test)]
+mod file_action_tests;
+#[cfg(test)]
 mod find_tests;
+#[cfg(test)]
+mod minimap_tests;
+#[cfg(test)]
+mod navigation_tests;
+#[cfg(test)]
+mod palette_tests;
+#[cfg(test)]
+mod preview_tests;
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wrap_tests;
-#[cfg(test)]
-mod session_tests;
-#[cfg(test)]
-mod palette_tests;
-#[cfg(test)]
-mod disk_tests;
-#[cfg(test)]
-mod preview_tests;
-#[cfg(test)]
-mod minimap_tests;
-#[cfg(test)]
-mod editing_tests;
-#[cfg(test)]
-mod color_swatch_tests;
-#[cfg(test)]
-mod file_action_tests;
-#[cfg(test)]
-mod navigation_tests;
 
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::component::command::CommandState;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::command::CommandState;
 use gpui_kit::component::input::{
-    Editor, Input, InputState, Position, MoveToEnd, MoveToStart, SelectToEnd, SelectToStart,
+    Editor, Input, InputState, MoveToEnd, MoveToStart, Position, SelectToEnd, SelectToStart,
 };
 use gpui_kit::component::resizable::ResizableState;
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::*;
 
 use crate::document::Document;
@@ -74,8 +76,8 @@ use find_bar::FindBar;
 pub use find_in_files::FindInFiles;
 use find_in_files::FindInFilesState;
 pub use go_to_line::GoToLine;
-pub use minimap::ToggleMinimap;
 use minimap::MinimapDrag;
+pub use minimap::ToggleMinimap;
 pub use palette::ToggleCommandPalette;
 pub use preview::TogglePreview;
 pub use quick_open::QuickOpen;
@@ -245,12 +247,17 @@ impl Workspace {
         subscriptions.extend(find_subscriptions);
         let go_to_line = go_to_line::new_input(window, cx);
 
-        let build_input = cx.new(|cx| InputState::new(window, cx).placeholder("Input to program (Enter to send)"));
-        subscriptions.push(cx.subscribe_in(&build_input, window, |this, _, event: &gpui_kit::component::input::InputEvent, window, cx| {
-            if let gpui_kit::component::input::InputEvent::PressEnter { .. } = event {
-                this.send_build_input(window, cx);
-            }
-        }));
+        let build_input = cx
+            .new(|cx| InputState::new(window, cx).placeholder("Input to program (Enter to send)"));
+        subscriptions.push(cx.subscribe_in(
+            &build_input,
+            window,
+            |this, _, event: &gpui_kit::component::input::InputEvent, window, cx| {
+                if let gpui_kit::component::input::InputEvent::PressEnter { .. } = event {
+                    this.send_build_input(window, cx);
+                }
+            },
+        ));
 
         let mut workspace = Self {
             focus_handle: cx.focus_handle(),
@@ -282,7 +289,9 @@ impl Workspace {
                 None
             } else {
                 FileWatcher::new(window, cx)
-                    .inspect_err(|err| eprintln!("slate: not watching open files for changes: {err}"))
+                    .inspect_err(|err| {
+                        eprintln!("slate: not watching open files for changes: {err}")
+                    })
                     .ok()
             },
             minimap_bounds: Rc::default(),
@@ -310,7 +319,13 @@ impl Workspace {
     }
 
     /// Adds a buffer after the active one and switches to it.
-    fn push_buffer(&mut self, document: Document, text: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn push_buffer(
+        &mut self,
+        document: Document,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = BufferId(self.next_buffer_id);
         self.next_buffer_id += 1;
         let buffer = Buffer::new(
@@ -325,7 +340,11 @@ impl Workspace {
             window,
             cx,
         );
-        let index = if self.buffers.is_empty() { 0 } else { self.active + 1 };
+        let index = if self.buffers.is_empty() {
+            0
+        } else {
+            self.active + 1
+        };
         self.buffers.insert(index, buffer);
         self.recount_words(id, cx);
         self.refresh_colors(id, cx);
@@ -357,7 +376,9 @@ impl Workspace {
             return;
         };
         self.active = index;
-        buffer.editor.update(cx, |state, cx| state.focus(window, cx));
+        buffer
+            .editor
+            .update(cx, |state, cx| state.focus(window, cx));
         self.tab_scroll.scroll_to_item(index);
         self.sync_window_title(window);
         self.sync_find(window, cx);
@@ -392,7 +413,13 @@ impl Workspace {
     }
 
     /// Moves a dragged tab so it lands at `target`.
-    fn move_buffer(&mut self, id: BufferId, target: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn move_buffer(
+        &mut self,
+        id: BufferId,
+        target: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(from) = self.index_of(id) else {
             return;
         };
@@ -460,9 +487,17 @@ impl Workspace {
     }
 
     /// Opens the most recently closed file that isn't open already and still exists.
-    fn reopen_closed_tab(&mut self, _: &ReopenClosedTab, window: &mut Window, cx: &mut Context<Self>) {
+    fn reopen_closed_tab(
+        &mut self,
+        _: &ReopenClosedTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         while let Some(path) = self.closed_tabs.pop() {
-            let open = self.buffers.iter().any(|buffer| buffer.document.path() == Some(&path));
+            let open = self
+                .buffers
+                .iter()
+                .any(|buffer| buffer.document.path() == Some(&path));
             if !open && path.is_file() {
                 self.open_path(path, false, window, cx);
                 return;
@@ -480,7 +515,12 @@ impl Workspace {
         self.activate(index, window, cx);
     }
 
-    fn toggle_whitespace(&mut self, _: &ToggleWhitespace, window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_whitespace(
+        &mut self,
+        _: &ToggleWhitespace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.show_whitespace = !self.show_whitespace;
         let show = self.show_whitespace;
         for buffer in &self.buffers {
@@ -497,14 +537,25 @@ impl Workspace {
 
     fn build(&mut self, _: &Build, window: &mut Window, cx: &mut Context<Self>) {
         use gpui_kit::component::notification::Notification;
-        let active_path = self.active_buffer().document.path().map(|p| p.to_path_buf());
+        let active_path = self
+            .active_buffer()
+            .document
+            .path()
+            .map(|p| p.to_path_buf());
         let root = self.sidebar.read(cx).root().map(|p| p.to_path_buf());
         let cwd = root
             .clone()
-            .or_else(|| active_path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf())))
+            .or_else(|| {
+                active_path
+                    .as_ref()
+                    .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            })
             .or_else(|| std::env::current_dir().ok());
         let Some(cwd) = cwd else {
-            window.push_notification(Notification::warning("Build: couldn't determine working directory"), cx);
+            window.push_notification(
+                Notification::warning("Build: couldn't determine working directory"),
+                cx,
+            );
             return;
         };
 
@@ -515,11 +566,12 @@ impl Workspace {
             .as_ref()
             .filter(|_| ext == Some("rs"))
             .filter(|_| root.is_none() && !cwd.join("Cargo.toml").is_file());
-        let single_file_py = active_path
-            .as_ref()
-            .filter(|_| ext == Some("py"));
+        let single_file_py = active_path.as_ref().filter(|_| ext == Some("py"));
         let (cmd, label) = if let Some(path) = single_file_rs {
-            let file = path.file_name().and_then(|n| n.to_str()).unwrap_or("main.rs");
+            let file = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("main.rs");
             let out = path.file_stem().and_then(|n| n.to_str()).unwrap_or("a.out");
             // Build the standalone file in its own directory, without assuming a Cargo project.
             (format!("rustc {file:?} -o {out:?}"), "rustc")
@@ -530,17 +582,28 @@ impl Workspace {
         } else if cwd.join("Makefile").is_file() || cwd.join("makefile").is_file() {
             ("make".to_string(), "make")
         } else if let Some(path) = single_file_py {
-            let file = path.file_name().and_then(|n| n.to_str()).unwrap_or("script.py");
+            let file = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("script.py");
             (format!("python3 {file:?}"), "Python")
         } else if let Some(path) = active_path.as_ref() {
             match path.extension().and_then(|e| e.to_str()) {
                 Some("rs") => ("cargo build".to_string(), "Cargo build"),
                 Some("py") => {
-                    let file = path.file_name().and_then(|n| n.to_str()).unwrap_or("script.py");
+                    let file = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("script.py");
                     (format!("python3 {file:?}"), "Python")
                 }
                 _ => {
-                    window.push_notification(Notification::info("Build: no build command detected for this project/file"), cx);
+                    window.push_notification(
+                        Notification::info(
+                            "Build: no build command detected for this project/file",
+                        ),
+                        cx,
+                    );
                     return;
                 }
             }
@@ -564,7 +627,10 @@ impl Workspace {
         {
             Ok(child) => child,
             Err(err) => {
-                window.push_notification(Notification::error(format!("{label} failed to start: {err}")), cx);
+                window.push_notification(
+                    Notification::error(format!("{label} failed to start: {err}")),
+                    cx,
+                );
                 return;
             }
         };
@@ -586,7 +652,10 @@ impl Workspace {
             input.set_value("", window, cx);
         });
         cx.notify();
-        window.push_notification(Notification::info(format!("{label}: running in {}", cwd.display())), cx);
+        window.push_notification(
+            Notification::info(format!("{label}: running in {}", cwd.display())),
+            cx,
+        );
 
         let (tx, rx) = futures::channel::mpsc::unbounded::<BuildEvent>();
         if let Some(mut out) = stdout {
@@ -596,7 +665,11 @@ impl Workspace {
                 loop {
                     match out.read(&mut buf) {
                         Ok(0) => break,
-                        Ok(n) => { let _ = tx.unbounded_send(BuildEvent::Output(String::from_utf8_lossy(&buf[..n]).into_owned())); }
+                        Ok(n) => {
+                            let _ = tx.unbounded_send(BuildEvent::Output(
+                                String::from_utf8_lossy(&buf[..n]).into_owned(),
+                            ));
+                        }
                         Err(_) => break,
                     }
                 }
@@ -609,7 +682,11 @@ impl Workspace {
                 loop {
                     match err.read(&mut buf) {
                         Ok(0) => break,
-                        Ok(n) => { let _ = tx.unbounded_send(BuildEvent::Output(String::from_utf8_lossy(&buf[..n]).into_owned())); }
+                        Ok(n) => {
+                            let _ = tx.unbounded_send(BuildEvent::Output(
+                                String::from_utf8_lossy(&buf[..n]).into_owned(),
+                            ));
+                        }
                         Err(_) => break,
                     }
                 }
@@ -631,8 +708,12 @@ impl Workspace {
             let mut rx = rx;
             while let Some(event) = rx.next().await {
                 let update = this.update_in(cx, |workspace, window, cx| {
-                    let Some(build) = workspace.build_output.as_mut() else { return; };
-                    if build.command != cmd_for_check { return; }
+                    let Some(build) = workspace.build_output.as_mut() else {
+                        return;
+                    };
+                    if build.command != cmd_for_check {
+                        return;
+                    }
                     match event {
                         BuildEvent::Output(chunk) => {
                             build.output.push_str(&chunk);
@@ -652,32 +733,47 @@ impl Workspace {
                             }
                             let ok = code == Some(0);
                             if ok {
-                                window.push_notification(Notification::success(format!("{label_owned} succeeded")), cx);
+                                window.push_notification(
+                                    Notification::success(format!("{label_owned} succeeded")),
+                                    cx,
+                                );
                             } else {
-                                let code_s = code.map(|c| c.to_string()).unwrap_or_else(|| "signal".to_string());
-                                window.push_notification(Notification::error(format!("{label_owned} failed (exit {code_s})")), cx);
+                                let code_s = code
+                                    .map(|c| c.to_string())
+                                    .unwrap_or_else(|| "signal".to_string());
+                                window.push_notification(
+                                    Notification::error(format!(
+                                        "{label_owned} failed (exit {code_s})"
+                                    )),
+                                    cx,
+                                );
                             }
                         }
                     }
                     cx.notify();
                 });
-                if update.is_err() { break; }
+                if update.is_err() {
+                    break;
+                }
             }
         })
         .detach();
     }
 }
 
-
-
 impl Workspace {
-
     fn send_build_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use std::io::Write as IoWrite;
-        let Some(build) = self.build_output.as_mut() else { return; };
-        let Some(stdin) = build.stdin.clone() else { return; };
+        let Some(build) = self.build_output.as_mut() else {
+            return;
+        };
+        let Some(stdin) = build.stdin.clone() else {
+            return;
+        };
         let text = self.build_input.read(cx).value().to_string();
-        if text.is_empty() { return; }
+        if text.is_empty() {
+            return;
+        }
         let mut payload = text.clone();
         payload.push('\n');
         let write_res = {
@@ -685,13 +781,16 @@ impl Workspace {
                 Ok(g) => g,
                 Err(_) => return,
             };
-            guard.write_all(payload.as_bytes()).and_then(|_| guard.flush())
+            guard
+                .write_all(payload.as_bytes())
+                .and_then(|_| guard.flush())
         };
         match write_res {
             Ok(()) => {
                 build.output.push_str(&text);
                 build.output.push('\n');
-                self.build_input.update(cx, |input, cx| input.set_value("", window, cx));
+                self.build_input
+                    .update(cx, |input, cx| input.set_value("", window, cx));
                 cx.notify();
             }
             Err(err) => {
@@ -707,7 +806,11 @@ impl Workspace {
         let status = if build.running {
             "running...".to_string()
         } else if let Some(code) = build.exit_code {
-            if code == 0 { "ok".to_string() } else { format!("exit {code}") }
+            if code == 0 {
+                "ok".to_string()
+            } else {
+                format!("exit {code}")
+            }
         } else {
             "failed".to_string()
         };
@@ -741,7 +844,15 @@ impl Workspace {
                         .py_1()
                         .gap_2()
                         .items_center()
-                        .child(div().flex_1().min_w_0().truncate().text_xs().text_color(theme.muted_foreground).child(header))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(header),
+                        )
                         .child(
                             Button::new("close-build-output")
                                 .ghost()
@@ -777,14 +888,21 @@ impl Workspace {
                         .gap_2()
                         .border_t_1()
                         .border_color(theme.border)
-                        .child(div().flex_1().min_w_0().child(Input::new(&input).small().disabled(!can_send)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Input::new(&input).small().disabled(!can_send)),
+                        )
                         .child(
                             Button::new("build-send")
                                 .ghost()
                                 .xsmall()
                                 .label("Send")
                                 .disabled(!can_send)
-                                .on_click(cx.listener(|this, _, window, cx| this.send_build_input(window, cx))),
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_build_input(window, cx)
+                                })),
                         ),
                 )
                 .into_any_element(),
@@ -808,7 +926,12 @@ impl Workspace {
             .child(self.render_tab_strip(window, cx))
             .children(self.render_disk_bar(cx))
             .children(self.render_find_bar(cx))
-            .child(div().flex_1().min_h_0().child(self.render_with_preview(editor, cx)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.render_with_preview(editor, cx)),
+            )
             .children(self.render_build_output(cx))
             .into_any_element()
     }

@@ -90,7 +90,6 @@ pub enum TabColorMode {
     Off,
 }
 
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MenuStyle {
@@ -327,8 +326,7 @@ mod tests {
 
         assert!(settings.word_wrap, "the key that was present is read");
         assert_eq!(
-            settings.indent_width,
-            DEFAULT_INDENT_WIDTH,
+            settings.indent_width, DEFAULT_INDENT_WIDTH,
             "a missing numeric key must not become 0"
         );
     }
@@ -350,12 +348,22 @@ mod tests {
         let storage = Storage::in_dir(&dir);
         write_atomic(&storage.settings_path(), r#"{"something_new": 1}"#).unwrap();
         assert_eq!(storage.load_settings().tab_color_mode, TabColorMode::Theme);
-        assert!(storage.load_settings().restore_session, "session restore is on unless turned off");
+        assert!(
+            storage.load_settings().restore_session,
+            "session restore is on unless turned off"
+        );
         assert_eq!(storage.load_settings().indent_width, DEFAULT_INDENT_WIDTH);
         assert_eq!(storage.load_settings().menu_style, MenuStyle::Text);
 
-        write_atomic(&storage.settings_path(), r#"{"tab_color_mode": "language"}"#).unwrap();
-        assert_eq!(storage.load_settings().tab_color_mode, TabColorMode::Language);
+        write_atomic(
+            &storage.settings_path(),
+            r#"{"tab_color_mode": "language"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            storage.load_settings().tab_color_mode,
+            TabColorMode::Language
+        );
 
         write_atomic(&storage.settings_path(), r#"{"tab_color_mode": "manual"}"#).unwrap();
         assert_eq!(storage.load_settings().tab_color_mode, TabColorMode::Off);
@@ -393,14 +401,29 @@ mod tests {
         state.add_recent(Path::new("/tmp/5.txt"));
         assert_eq!(state.recent_files.len(), RECENT_LIMIT);
         assert_eq!(state.recent_files[0], Path::new("/tmp/5.txt"));
-        assert_eq!(state.recent_files.iter().filter(|p| p.ends_with("5.txt")).count(), 1);
+        assert_eq!(
+            state
+                .recent_files
+                .iter()
+                .filter(|p| p.ends_with("5.txt"))
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn storage_paths_are_absolute_and_namespaced() {
         let storage = Storage::from_env();
-        assert!(storage.settings_path().is_absolute(), "{:?}", storage.settings_path());
-        assert!(storage.state_path().is_absolute(), "{:?}", storage.state_path());
+        assert!(
+            storage.settings_path().is_absolute(),
+            "{:?}",
+            storage.settings_path()
+        );
+        assert!(
+            storage.state_path().is_absolute(),
+            "{:?}",
+            storage.state_path()
+        );
         assert!(storage.settings_path().ends_with("slate/settings.json"));
         assert!(storage.state_path().ends_with("slate/state.json"));
     }
@@ -425,7 +448,10 @@ mod tests {
     fn storage_uses_application_support() {
         let storage = Storage::from_env();
         if let Some(home) = home_dir() {
-            let base = home.join("Library").join("Application Support").join("slate");
+            let base = home
+                .join("Library")
+                .join("Application Support")
+                .join("slate");
             assert_eq!(storage.settings_path(), base.join("settings.json"));
             assert_eq!(storage.state_path(), base.join("state.json"));
         }
@@ -451,7 +477,10 @@ mod tests {
         } else if let Some(home) = home_dir() {
             assert_eq!(
                 storage.state_path(),
-                home.join(".local").join("state").join("slate").join("state.json")
+                home.join(".local")
+                    .join("state")
+                    .join("slate")
+                    .join("state.json")
             );
         }
     }

@@ -3,9 +3,9 @@ use std::path::Path;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
-use super::{ToggleWordWrap, Workspace};
 use super::buffer::{Buffer, BufferId};
 use super::files::notify_error;
+use super::{ToggleWordWrap, Workspace};
 use crate::storage::{self, Settings, TabColorMode};
 use crate::tab_color::{self, TabColor};
 use crate::text_format::{MAX_INDENT_WIDTH, MIN_INDENT_WIDTH};
@@ -23,14 +23,18 @@ impl Workspace {
                 let cycle = tab_color::theme_cycle(theme);
                 cycle.get(index % cycle.len()).copied()
             }
-            TabColorMode::Language => {
-                TabColor::for_language(buffer.document.language().id).map(|color| color.resolve(theme))
-            }
+            TabColorMode::Language => TabColor::for_language(buffer.document.language().id)
+                .map(|color| color.resolve(theme)),
             TabColorMode::Off => None,
         }
     }
 
-    pub(super) fn set_buffer_color(&mut self, id: BufferId, color: Option<TabColor>, cx: &mut Context<Self>) {
+    pub(super) fn set_buffer_color(
+        &mut self,
+        id: BufferId,
+        color: Option<TabColor>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(buffer) = self.buffer_mut(id) else {
             return;
         };
@@ -49,7 +53,11 @@ impl Workspace {
     }
 
     /// Changes theme or font settings, saves them, and restyles every window.
-    pub(super) fn update_appearance(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Settings)) {
+    pub(super) fn update_appearance(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Settings),
+    ) {
         change(&mut self.settings);
         self.save_settings();
         crate::theme::apply(&self.settings, cx);
@@ -57,7 +65,12 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn toggle_word_wrap(&mut self, _: &ToggleWordWrap, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_word_wrap(
+        &mut self,
+        _: &ToggleWordWrap,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.settings.word_wrap = !self.settings.word_wrap;
         self.save_settings();
         self.apply_word_wrap(window, cx);
@@ -99,7 +112,9 @@ impl Workspace {
     fn apply_word_wrap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wrap = self.settings.word_wrap;
         for buffer in &self.buffers {
-            buffer.editor.update(cx, |state, cx| state.set_soft_wrap(wrap, window, cx));
+            buffer
+                .editor
+                .update(cx, |state, cx| state.set_soft_wrap(wrap, window, cx));
         }
         // Wrap changes the editor's layout, so the minimap may need building.
         self.ensure_minimap(cx);
@@ -109,12 +124,17 @@ impl Workspace {
     /// Goes through the sidebar's own toggle, which saves the setting.
     pub(super) fn set_show_hidden(&mut self, show: bool, cx: &mut Context<Self>) {
         if self.settings.show_hidden_files != show {
-            self.sidebar.update(cx, |sidebar, cx| sidebar.toggle_hidden(cx));
+            self.sidebar
+                .update(cx, |sidebar, cx| sidebar.toggle_hidden(cx));
             cx.notify();
         }
     }
 
-    pub(super) fn set_menu_style(&mut self, style: crate::storage::MenuStyle, cx: &mut Context<Self>) {
+    pub(super) fn set_menu_style(
+        &mut self,
+        style: crate::storage::MenuStyle,
+        cx: &mut Context<Self>,
+    ) {
         if self.settings.menu_style == style {
             return;
         }
@@ -135,7 +155,10 @@ impl Workspace {
     }
 
     pub(super) fn save_settings(&self) {
-        write_now(&self.storage.settings_path(), &storage::to_json(&self.settings));
+        write_now(
+            &self.storage.settings_path(),
+            &storage::to_json(&self.settings),
+        );
     }
 
     /// Records a file as recently used and remembers its tab color under that path.

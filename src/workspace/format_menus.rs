@@ -1,6 +1,6 @@
+use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 
 use super::Workspace;
@@ -23,8 +23,20 @@ impl Workspace {
             .tooltip("Indentation")
             .dropdown_menu(move |mut menu, _, _| {
                 let choices = [
-                    ("Indent Using Spaces", Indent { hard_tabs: false, ..indent }),
-                    ("Indent Using Tabs", Indent { hard_tabs: true, ..indent }),
+                    (
+                        "Indent Using Spaces",
+                        Indent {
+                            hard_tabs: false,
+                            ..indent
+                        },
+                    ),
+                    (
+                        "Indent Using Tabs",
+                        Indent {
+                            hard_tabs: true,
+                            ..indent
+                        },
+                    ),
                 ];
                 for (label, choice) in choices {
                     let pick = this.clone();
@@ -32,7 +44,9 @@ impl Workspace {
                         PopupMenuItem::new(label)
                             .checked(choice.hard_tabs == indent.hard_tabs)
                             .on_click(move |_, _, cx| {
-                                _ = pick.update(cx, |workspace, cx| workspace.set_active_indent(choice, cx));
+                                _ = pick.update(cx, |workspace, cx| {
+                                    workspace.set_active_indent(choice, cx)
+                                });
                             }),
                     );
                 }
@@ -49,7 +63,9 @@ impl Workspace {
                         PopupMenuItem::new(format!("Width: {width}"))
                             .checked(width == indent.width)
                             .on_click(move |_, _, cx| {
-                                _ = pick.update(cx, |workspace, cx| workspace.set_active_indent(choice, cx));
+                                _ = pick.update(cx, |workspace, cx| {
+                                    workspace.set_active_indent(choice, cx)
+                                });
                             }),
                     );
                 }
@@ -69,13 +85,18 @@ impl Workspace {
             .label(current.label())
             .tooltip("Line Endings")
             .dropdown_menu(move |mut menu, _, _| {
-                for (label, choice) in [("LF (Linux, macOS)", LineEnding::Lf), ("CRLF (Windows)", LineEnding::Crlf)] {
+                for (label, choice) in [
+                    ("LF (Linux, macOS)", LineEnding::Lf),
+                    ("CRLF (Windows)", LineEnding::Crlf),
+                ] {
                     let pick = this.clone();
                     menu = menu.item(
                         PopupMenuItem::new(label)
                             .checked(choice == current)
                             .on_click(move |_, window, cx| {
-                                _ = pick.update(cx, |workspace, cx| workspace.set_active_line_ending(choice, window, cx));
+                                _ = pick.update(cx, |workspace, cx| {
+                                    workspace.set_active_line_ending(choice, window, cx)
+                                });
                             }),
                     );
                 }
@@ -88,7 +109,12 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn set_active_line_ending(&mut self, line_ending: LineEnding, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn set_active_line_ending(
+        &mut self,
+        line_ending: LineEnding,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let document = &mut self.buffers[self.active].document;
         if document.line_ending() == line_ending {
             return;

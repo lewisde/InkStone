@@ -23,20 +23,24 @@ impl ThemeWatcher {
         on_change: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
     ) -> notify::Result<Self> {
         let (tx, mut rx) = mpsc::unbounded::<()>();
-        let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
-            if let Ok(event) = result
-                && !event.kind.is_access()
-            {
-                let _ = tx.unbounded_send(());
-            }
-        })?;
+        let mut watcher =
+            notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
+                if let Ok(event) = result
+                    && !event.kind.is_access()
+                {
+                    let _ = tx.unbounded_send(());
+                }
+            })?;
         watcher.watch(dir, RecursiveMode::NonRecursive)?;
 
         let task = cx.spawn_in(window, async move |this, cx| {
             while rx.next().await.is_some() {
                 cx.background_executor().timer(SETTLE).await;
                 while rx.try_recv().is_ok() {}
-                if this.update_in(cx, |view, window, cx| on_change(view, window, cx)).is_err() {
+                if this
+                    .update_in(cx, |view, window, cx| on_change(view, window, cx))
+                    .is_err()
+                {
                     break;
                 }
             }

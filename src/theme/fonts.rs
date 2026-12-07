@@ -25,7 +25,11 @@ impl FontLists {
         all.dedup();
 
         let mono = match monospace_families() {
-            Some(families) => all.iter().filter(|name| families.contains(name.as_ref())).cloned().collect(),
+            Some(families) => all
+                .iter()
+                .filter(|name| families.contains(name.as_ref()))
+                .cloned()
+                .collect(),
             None => Vec::new(),
         };
         let mono = if mono.is_empty() { all.clone() } else { mono };

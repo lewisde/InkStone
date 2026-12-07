@@ -7,7 +7,12 @@ use super::{PendingAction, Workspace};
 
 impl Workspace {
     /// Closes a tab, asking first if it has unsaved edits.
-    pub(super) fn close_buffer(&mut self, id: BufferId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_buffer(
+        &mut self,
+        id: BufferId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(index) = self.index_of(id) else {
             return;
         };
@@ -26,7 +31,11 @@ impl Workspace {
             window.remove_window();
             return;
         }
-        match self.buffers.iter().position(|buffer| buffer.document.is_dirty()) {
+        match self
+            .buffers
+            .iter()
+            .position(|buffer| buffer.document.is_dirty())
+        {
             Some(index) => {
                 let id = self.buffers[index].id;
                 self.activate(index, window, cx);
@@ -49,21 +58,38 @@ impl Workspace {
     }
 
     /// Continues an action after its buffer was saved.
-    pub(super) fn run_pending(&mut self, action: PendingAction, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_pending(
+        &mut self,
+        action: PendingAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match action {
             PendingAction::CloseBuffer(id) => self.remove_buffer(id, window, cx),
             PendingAction::CloseWindow => self.close_window(window, cx),
         }
     }
 
-    fn discard_then(&mut self, id: BufferId, action: PendingAction, window: &mut Window, cx: &mut Context<Self>) {
+    fn discard_then(
+        &mut self,
+        id: BufferId,
+        action: PendingAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.remove_buffer(id, window, cx);
         if action == PendingAction::CloseWindow {
             self.close_window(window, cx);
         }
     }
 
-    fn ask_to_save(&mut self, id: BufferId, action: PendingAction, window: &mut Window, cx: &mut Context<Self>) {
+    fn ask_to_save(
+        &mut self,
+        id: BufferId,
+        action: PendingAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_dialog(cx) {
             return;
         }
@@ -72,8 +98,11 @@ impl Workspace {
         };
 
         let this = cx.entity().downgrade();
-        let title: SharedString =
-            format!("Save changes to {}?", self.buffers[index].document.display_name()).into();
+        let title: SharedString = format!(
+            "Save changes to {}?",
+            self.buffers[index].document.display_name()
+        )
+        .into();
 
         window.open_dialog(cx, move |dialog, _, _| {
             let discard = this.clone();
@@ -105,17 +134,14 @@ impl Workspace {
                                 .label("Cancel")
                                 .on_click(|_, window, cx| window.close_dialog(cx)),
                         )
-                        .child(
-                            Button::new("dialog-save")
-                                .primary()
-                                .label("Save")
-                                .on_click(move |_, window, cx| {
-                                    window.close_dialog(cx);
-                                    _ = save.update(cx, |workspace, cx| {
-                                        workspace.save_then(id, Some(action), window, cx)
-                                    });
-                                }),
-                        ),
+                        .child(Button::new("dialog-save").primary().label("Save").on_click(
+                            move |_, window, cx| {
+                                window.close_dialog(cx);
+                                _ = save.update(cx, |workspace, cx| {
+                                    workspace.save_then(id, Some(action), window, cx)
+                                });
+                            },
+                        )),
                 )
         });
     }

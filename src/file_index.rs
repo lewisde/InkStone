@@ -20,7 +20,9 @@ pub fn list_files(root: &Path, show_hidden: bool) -> Vec<String> {
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let Ok(kind) = entry.file_type() else { continue };
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
             if name == ".git" || (!show_hidden && is_hidden_name(&name, kind.is_dir())) {
                 continue;
             }
@@ -28,7 +30,10 @@ pub fn list_files(root: &Path, show_hidden: bool) -> Vec<String> {
             if kind.is_dir() {
                 pending.push(path);
             } else {
-                files.push(path.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"));
+                files.push(
+                    path.to_string_lossy()
+                        .replace(std::path::MAIN_SEPARATOR, "/"),
+                );
                 if files.len() >= MAX_FILES {
                     files.sort_unstable();
                     return files;
@@ -89,7 +94,11 @@ pub fn rank<'a>(query: &str, files: &'a [String], limit: usize) -> Vec<&'a str> 
         .filter_map(|file| score(query, file).map(|points| (points, file.as_str())))
         .collect();
     scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
-    scored.into_iter().take(limit).map(|(_, file)| file).collect()
+    scored
+        .into_iter()
+        .take(limit)
+        .map(|(_, file)| file)
+        .collect()
 }
 
 #[cfg(test)]
@@ -112,7 +121,11 @@ mod tests {
         let list = files(&["src/main.rs", "docs/maintenance/notes.md", "src/domain.rs"]);
         assert_eq!(rank("main", &list, 10)[0], "src/main.rs");
 
-        let list = files(&["src/workspace/tab_strip.rs", "src/tab_color.rs", "src/storage.rs"]);
+        let list = files(&[
+            "src/workspace/tab_strip.rs",
+            "src/tab_color.rs",
+            "src/storage.rs",
+        ]);
         assert_eq!(rank("tabc", &list, 10)[0], "src/tab_color.rs");
     }
 
@@ -130,13 +143,26 @@ mod tests {
         for dir in ["src/nested", ".git", "node_modules/pkg", ".config"] {
             std::fs::create_dir_all(root.join(dir)).unwrap();
         }
-        for file in ["README.md", "src/main.rs", "src/nested/deep.rs", ".git/HEAD", "node_modules/pkg/index.js", ".config/x", ".env"] {
+        for file in [
+            "README.md",
+            "src/main.rs",
+            "src/nested/deep.rs",
+            ".git/HEAD",
+            "node_modules/pkg/index.js",
+            ".config/x",
+            ".env",
+        ] {
             std::fs::write(root.join(file), "").unwrap();
         }
 
-        assert_eq!(list_files(&root, false), vec!["README.md", "src/main.rs", "src/nested/deep.rs"]);
+        assert_eq!(
+            list_files(&root, false),
+            vec!["README.md", "src/main.rs", "src/nested/deep.rs"]
+        );
         let all = list_files(&root, true);
-        assert!(all.iter().any(|i| i == ".env") && all.iter().any(|i| i == "node_modules/pkg/index.js"));
+        assert!(
+            all.iter().any(|i| i == ".env") && all.iter().any(|i| i == "node_modules/pkg/index.js")
+        );
         assert!(!all.iter().any(|file| file.starts_with(".git/")));
     }
 }

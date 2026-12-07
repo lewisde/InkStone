@@ -1,8 +1,8 @@
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, Entity, InputEvent as _, Modifiers, MouseMoveEvent, ScrollDelta,
-    ScrollWheelEvent, TestAppContext, point, px,
+    AnyWindowHandle, AppContext as _, Entity, InputEvent as _, Modifiers, MouseMoveEvent,
+    ScrollDelta, ScrollWheelEvent, TestAppContext, point, px,
 };
 
 use super::Workspace;
@@ -10,7 +10,15 @@ use super::tests::{open_file, open_workspace, press, test_dir, type_text};
 use crate::text_format::{Indent, LineEnding};
 
 fn editor_text(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> String {
-    cx.update(|cx| workspace.read(cx).active_buffer().editor.read(cx).value().to_string())
+    cx.update(|cx| {
+        workspace
+            .read(cx)
+            .active_buffer()
+            .editor
+            .read(cx)
+            .value()
+            .to_string()
+    })
 }
 
 fn active_indent(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Indent {
@@ -18,7 +26,15 @@ fn active_indent(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Inde
 }
 
 fn cursor_line(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> u32 {
-    cx.update(|cx| workspace.read(cx).active_buffer().editor.read(cx).cursor_position().line)
+    cx.update(|cx| {
+        workspace
+            .read(cx)
+            .active_buffer()
+            .editor
+            .read(cx)
+            .cursor_position()
+            .line
+    })
 }
 
 fn dialog_open(cx: &mut TestAppContext, handle: AnyWindowHandle) -> bool {
@@ -65,7 +81,11 @@ fn scroll_editor(cx: &mut TestAppContext, handle: AnyWindowHandle, lines: f32, c
 }
 
 /// A Rust tab holding `text`, cursor at the start.
-fn rust_tab(cx: &mut TestAppContext, name: &str, text: &str) -> (AnyWindowHandle, Entity<Workspace>) {
+fn rust_tab(
+    cx: &mut TestAppContext,
+    name: &str,
+    text: &str,
+) -> (AnyWindowHandle, Entity<Workspace>) {
     let dir = test_dir(name);
     let file = dir.join("main.rs");
     std::fs::write(&file, text).unwrap();
@@ -82,7 +102,11 @@ fn line_shortcuts_duplicate_move_and_undo(cx: &mut TestAppContext) {
 
     press(cx, handle, "secondary-shift-d");
     assert_eq!(editor_text(cx, &workspace), "a\na\nb\nc");
-    assert_eq!(cursor_line(cx, &workspace), 1, "the cursor follows the copy");
+    assert_eq!(
+        cursor_line(cx, &workspace),
+        1,
+        "the cursor follows the copy"
+    );
 
     press(cx, handle, "alt-down");
     press(cx, handle, "alt-down");
@@ -91,7 +115,11 @@ fn line_shortcuts_duplicate_move_and_undo(cx: &mut TestAppContext) {
     assert_eq!(editor_text(cx, &workspace), "a\nb\na\nc");
 
     press(cx, handle, "secondary-z");
-    assert_eq!(editor_text(cx, &workspace), "a\nb\nc\na", "each move is one undo step");
+    assert_eq!(
+        editor_text(cx, &workspace),
+        "a\nb\nc\na",
+        "each move is one undo step"
+    );
     assert!(cx.update(|cx| workspace.read(cx).active_buffer().document.is_dirty()));
 }
 
@@ -140,7 +168,10 @@ fn ctrl_g_jumps_to_a_line(cx: &mut TestAppContext) {
     assert!(dialog_open(cx, handle));
     type_text(cx, handle, "nope");
     press(cx, handle, "enter");
-    assert!(dialog_open(cx, handle), "not a line number, so it stays open");
+    assert!(
+        dialog_open(cx, handle),
+        "not a line number, so it stays open"
+    );
 
     press(cx, handle, "secondary-a");
     type_text(cx, handle, "3");
@@ -151,7 +182,11 @@ fn ctrl_g_jumps_to_a_line(cx: &mut TestAppContext) {
     press(cx, handle, "secondary-g");
     type_text(cx, handle, "99");
     press(cx, handle, "enter");
-    assert_eq!(cursor_line(cx, &workspace), 4, "past the end lands on the last line");
+    assert_eq!(
+        cursor_line(cx, &workspace),
+        4,
+        "past the end lands on the last line"
+    );
 }
 
 #[gpui_kit::test]
@@ -169,11 +204,13 @@ fn zoom_changes_the_editor_font_without_saving_it(cx: &mut TestAppContext) {
     // Changing the theme keeps the zoom.
     cx.update(|cx| {
         workspace.update(cx, |workspace, cx| {
-            workspace.update_appearance(cx, |settings| settings.theme = Some("Gruvbox Dark".into()));
+            workspace
+                .update_appearance(cx, |settings| settings.theme = Some("Gruvbox Dark".into()));
         })
     });
     assert_eq!(editor_font_size(cx), base + 1.);
-    let saved = std::fs::read_to_string(crate::storage::Storage::in_dir(&dir).settings_path()).unwrap();
+    let saved =
+        std::fs::read_to_string(crate::storage::Storage::in_dir(&dir).settings_path()).unwrap();
     assert!(!saved.contains("zoom"));
 
     press(cx, handle, "secondary-0");
@@ -208,13 +245,18 @@ fn quick_open_finds_a_file_in_the_folder(cx: &mut TestAppContext) {
 
     let (handle, workspace) = open_workspace(cx, &dir);
     cx.update(|cx| {
-        workspace.update(cx, |workspace, cx| workspace.show_folder(project.clone(), cx));
+        workspace.update(cx, |workspace, cx| {
+            workspace.show_folder(project.clone(), cx)
+        });
     });
     cx.run_until_parked();
 
     press(cx, handle, "secondary-p");
     assert!(dialog_open(cx, handle));
-    assert_eq!(cx.update(|cx| workspace.read(cx).quick_open.matches.len()), 3);
+    assert_eq!(
+        cx.update(|cx| workspace.read(cx).quick_open.matches.len()),
+        3
+    );
 
     type_text(cx, handle, "tabst");
     assert_eq!(
@@ -252,7 +294,9 @@ fn crlf_files_stay_crlf_and_can_be_switched(cx: &mut TestAppContext) {
     assert_eq!(std::fs::read(&file).unwrap(), b"zero\r\none\r\ntwo\r\n");
 
     cx.update_window(handle, |_, window, cx| {
-        workspace.update(cx, |workspace, cx| workspace.set_active_line_ending(LineEnding::Lf, window, cx));
+        workspace.update(cx, |workspace, cx| {
+            workspace.set_active_line_ending(LineEnding::Lf, window, cx)
+        });
     })
     .unwrap();
     assert!(cx.update(|cx| workspace.read(cx).active_buffer().document.is_dirty()));
@@ -264,14 +308,26 @@ fn crlf_files_stay_crlf_and_can_be_switched(cx: &mut TestAppContext) {
 fn indentation_is_detected_and_drives_the_tab_key(cx: &mut TestAppContext) {
     let (handle, workspace) = rust_tab(cx, "indent", "fn a() {\n\tb();\n}\n");
     let indent = cx.update(|cx| workspace.read(cx).active_buffer().indent);
-    assert_eq!(indent, Indent { hard_tabs: true, width: 4 });
+    assert_eq!(
+        indent,
+        Indent {
+            hard_tabs: true,
+            width: 4
+        }
+    );
 
     press(cx, handle, "tab");
     assert!(editor_text(cx, &workspace).starts_with("\tfn a()"));
 
     cx.update(|cx| {
         workspace.update(cx, |workspace, cx| {
-            workspace.set_active_indent(Indent { hard_tabs: false, width: 2 }, cx)
+            workspace.set_active_indent(
+                Indent {
+                    hard_tabs: false,
+                    width: 2,
+                },
+                cx,
+            )
         })
     });
     press(cx, handle, "tab");
@@ -281,11 +337,23 @@ fn indentation_is_detected_and_drives_the_tab_key(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn tab_width_setting_sets_defaults_without_overriding_files(cx: &mut TestAppContext) {
     let (handle, workspace) = open_workspace(cx, &test_dir("tab-width"));
-    assert_eq!(active_indent(cx, &workspace), Indent { hard_tabs: false, width: 4 });
+    assert_eq!(
+        active_indent(cx, &workspace),
+        Indent {
+            hard_tabs: false,
+            width: 4
+        }
+    );
 
     // An empty, unindented tab follows the preference.
     cx.update(|cx| workspace.update(cx, |workspace, cx| workspace.set_indent_width(2, cx)));
-    assert_eq!(active_indent(cx, &workspace), Indent { hard_tabs: false, width: 2 });
+    assert_eq!(
+        active_indent(cx, &workspace),
+        Indent {
+            hard_tabs: false,
+            width: 2
+        }
+    );
     press(cx, handle, "tab");
     assert_eq!(editor_text(cx, &workspace), "  ");
 
@@ -297,22 +365,38 @@ fn tab_width_setting_sets_defaults_without_overriding_files(cx: &mut TestAppCont
     std::fs::write(&tabs, "fn b() {\n\tc();\n}\n").unwrap();
     let (handle, workspace) = open_workspace(cx, &dir);
     open_file(cx, handle, &workspace, &spaces);
-    assert_eq!(active_indent(cx, &workspace), Indent { hard_tabs: false, width: 4 });
+    assert_eq!(
+        active_indent(cx, &workspace),
+        Indent {
+            hard_tabs: false,
+            width: 4
+        }
+    );
     cx.update(|cx| workspace.update(cx, |workspace, cx| workspace.set_indent_width(2, cx)));
     assert_eq!(
         active_indent(cx, &workspace),
-        Indent { hard_tabs: false, width: 4 },
+        Indent {
+            hard_tabs: false,
+            width: 4
+        },
         "a detected width is the file's, not the preference"
     );
 
     // Hard tabs don't carry a width, so they use the preference.
     open_file(cx, handle, &workspace, &tabs);
-    assert_eq!(active_indent(cx, &workspace), Indent { hard_tabs: true, width: 2 });
+    assert_eq!(
+        active_indent(cx, &workspace),
+        Indent {
+            hard_tabs: true,
+            width: 2
+        }
+    );
 }
 
 /// Lets Kit's inline completion debounce run and the suggestion land.
 fn wait_for_suggestion(cx: &mut TestAppContext) {
-    cx.executor().advance_clock(std::time::Duration::from_millis(400));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
     cx.run_until_parked();
 }
 
@@ -356,5 +440,9 @@ fn ctrl_j_joins_lines(cx: &mut TestAppContext) {
     press(cx, handle, "secondary-j");
     assert_eq!(editor_text(cx, &workspace), "one two\nthree");
     press(cx, handle, "secondary-z");
-    assert_eq!(editor_text(cx, &workspace), "one\n    two\nthree", "one undo step");
+    assert_eq!(
+        editor_text(cx, &workspace),
+        "one\n    two\nthree",
+        "one undo step"
+    );
 }

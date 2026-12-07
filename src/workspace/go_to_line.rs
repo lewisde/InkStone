@@ -66,7 +66,8 @@ impl Workspace {
                     content.child(v_flex().child(Input::new(&input).aria_label("Go to line")))
                 })
         });
-        self.go_to_line.update(cx, |input, cx| input.focus(window, cx));
+        self.go_to_line
+            .update(cx, |input, cx| input.focus(window, cx));
     }
 
     /// Jumps to the typed line. Returns false for anything that isn't a line
@@ -78,7 +79,8 @@ impl Workspace {
         let editor = self.active_buffer().editor.clone();
         editor.update(cx, |state, cx| {
             let last = state.text().lines_len().saturating_sub(1) as u32;
-            let position = Position::new((line - 1).min(last), column.map_or(0, |column| column - 1));
+            let position =
+                Position::new((line - 1).min(last), column.map_or(0, |column| column - 1));
             state.unfold_at(position, cx);
             state.set_cursor_position(position, window, cx);
         });

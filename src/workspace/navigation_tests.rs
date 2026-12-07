@@ -7,7 +7,14 @@ use super::Workspace;
 use super::tests::{open_file, open_workspace, press, test_dir, type_text};
 
 fn tab_names(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> Vec<String> {
-    cx.update(|cx| workspace.read(cx).buffers.iter().map(|buffer| buffer.document.display_name()).collect())
+    cx.update(|cx| {
+        workspace
+            .read(cx)
+            .buffers
+            .iter()
+            .map(|buffer| buffer.document.display_name())
+            .collect()
+    })
 }
 
 fn active_name(cx: &mut TestAppContext, workspace: &Entity<Workspace>) -> String {
@@ -38,9 +45,17 @@ fn ctrl_shift_t_reopens_closed_files_newest_first(cx: &mut TestAppContext) {
     press(cx, handle, "secondary-shift-t");
     assert_eq!(tab_names(cx, &workspace), ["a.txt"], "reuses the empty tab");
     press(cx, handle, "secondary-shift-t");
-    assert_eq!(tab_names(cx, &workspace), ["a.txt", "c.txt"], "b.txt is gone from disk, so it's skipped");
+    assert_eq!(
+        tab_names(cx, &workspace),
+        ["a.txt", "c.txt"],
+        "b.txt is gone from disk, so it's skipped"
+    );
     press(cx, handle, "secondary-shift-t");
-    assert_eq!(tab_names(cx, &workspace), ["a.txt", "c.txt"], "nothing left to reopen");
+    assert_eq!(
+        tab_names(cx, &workspace),
+        ["a.txt", "c.txt"],
+        "nothing left to reopen"
+    );
 }
 
 #[gpui_kit::test]
@@ -49,10 +64,18 @@ fn find_in_files_opens_the_match_at_its_line(cx: &mut TestAppContext) {
     let project = dir.join("project");
     std::fs::create_dir_all(project.join("src")).unwrap();
     std::fs::write(project.join("notes.md"), "nothing to see").unwrap();
-    std::fs::write(project.join("src/lib.rs"), "fn one() {}\n\nfn two() { Needle(); }\n").unwrap();
+    std::fs::write(
+        project.join("src/lib.rs"),
+        "fn one() {}\n\nfn two() { Needle(); }\n",
+    )
+    .unwrap();
 
     let (handle, workspace) = open_workspace(cx, &dir);
-    cx.update(|cx| workspace.update(cx, |workspace, cx| workspace.show_folder(project.clone(), cx)));
+    cx.update(|cx| {
+        workspace.update(cx, |workspace, cx| {
+            workspace.show_folder(project.clone(), cx)
+        })
+    });
     cx.run_until_parked();
 
     press(cx, handle, "secondary-shift-f");
@@ -62,12 +85,22 @@ fn find_in_files_opens_the_match_at_its_line(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let found = cx.update(|cx| workspace.read(cx).find_in_files.matches.clone());
     assert_eq!(found.len(), 1);
-    assert_eq!((found[0].file.as_str(), found[0].line, found[0].column), ("src/lib.rs", 2, 11));
+    assert_eq!(
+        (found[0].file.as_str(), found[0].line, found[0].column),
+        ("src/lib.rs", 2, 11)
+    );
 
     press(cx, handle, "enter");
     assert!(!dialog_open(cx, handle));
     assert_eq!(active_name(cx, &workspace), "lib.rs");
-    let cursor = cx.update(|cx| workspace.read(cx).active_buffer().editor.read(cx).cursor_position());
+    let cursor = cx.update(|cx| {
+        workspace
+            .read(cx)
+            .active_buffer()
+            .editor
+            .read(cx)
+            .cursor_position()
+    });
     assert_eq!((cursor.line, cursor.character), (2, 11));
 }
 
@@ -84,9 +117,15 @@ fn the_word_count_follows_edits(cx: &mut TestAppContext) {
     type_text(cx, handle, "one two\nthree");
     cx.executor().advance_clock(Duration::from_millis(250));
     cx.run_until_parked();
-    assert_eq!(cx.update(|cx| workspace.read(cx).active_buffer().words()), Some(3));
+    assert_eq!(
+        cx.update(|cx| workspace.read(cx).active_buffer().words()),
+        Some(3)
+    );
     type_text(cx, handle, " four");
     cx.executor().advance_clock(Duration::from_millis(250));
     cx.run_until_parked();
-    assert_eq!(cx.update(|cx| workspace.read(cx).active_buffer().words()), Some(4));
+    assert_eq!(
+        cx.update(|cx| workspace.read(cx).active_buffer().words()),
+        Some(4)
+    );
 }

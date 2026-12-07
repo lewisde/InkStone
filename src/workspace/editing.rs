@@ -74,43 +74,98 @@ impl Workspace {
         });
     }
 
-    pub(super) fn duplicate_line(&mut self, _: &DuplicateLine, window: &mut Window, cx: &mut Context<Self>) {
-        self.edit_lines(window, cx, |text, selection| Some(line_ops::duplicate(text, selection)));
+    pub(super) fn duplicate_line(
+        &mut self,
+        _: &DuplicateLine,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_lines(window, cx, |text, selection| {
+            Some(line_ops::duplicate(text, selection))
+        });
     }
 
-    pub(super) fn move_line_up(&mut self, _: &MoveLineUp, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn move_line_up(
+        &mut self,
+        _: &MoveLineUp,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.edit_lines(window, cx, line_ops::move_up);
     }
 
-    pub(super) fn move_line_down(&mut self, _: &MoveLineDown, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn move_line_down(
+        &mut self,
+        _: &MoveLineDown,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.edit_lines(window, cx, line_ops::move_down);
     }
 
-    pub(super) fn toggle_comment(&mut self, _: &ToggleComment, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_comment(
+        &mut self,
+        _: &ToggleComment,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(comment) = self.active_buffer().document.language().comment() else {
             return;
         };
-        self.edit_lines(window, cx, |text, selection| line_ops::toggle_comment(text, selection, comment));
+        self.edit_lines(window, cx, |text, selection| {
+            line_ops::toggle_comment(text, selection, comment)
+        });
     }
 
-    pub(super) fn sort_lines(&mut self, _: &SortLines, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn sort_lines(
+        &mut self,
+        _: &SortLines,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.edit_lines(window, cx, line_ops::sort_lines);
     }
 
-    pub(super) fn join_lines(&mut self, _: &JoinLines, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn join_lines(
+        &mut self,
+        _: &JoinLines,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.edit_lines(window, cx, line_ops::join_lines);
     }
 
-    pub(super) fn upper_case(&mut self, _: &UpperCase, window: &mut Window, cx: &mut Context<Self>) {
-        self.edit_lines(window, cx, |text, selection| line_ops::change_case(text, selection, Case::Upper));
+    pub(super) fn upper_case(
+        &mut self,
+        _: &UpperCase,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_lines(window, cx, |text, selection| {
+            line_ops::change_case(text, selection, Case::Upper)
+        });
     }
 
-    pub(super) fn lower_case(&mut self, _: &LowerCase, window: &mut Window, cx: &mut Context<Self>) {
-        self.edit_lines(window, cx, |text, selection| line_ops::change_case(text, selection, Case::Lower));
+    pub(super) fn lower_case(
+        &mut self,
+        _: &LowerCase,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_lines(window, cx, |text, selection| {
+            line_ops::change_case(text, selection, Case::Lower)
+        });
     }
 
-    pub(super) fn title_case(&mut self, _: &TitleCase, window: &mut Window, cx: &mut Context<Self>) {
-        self.edit_lines(window, cx, |text, selection| line_ops::change_case(text, selection, Case::Title));
+    pub(super) fn title_case(
+        &mut self,
+        _: &TitleCase,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_lines(window, cx, |text, selection| {
+            line_ops::change_case(text, selection, Case::Title)
+        });
     }
 
     pub(super) fn zoom_in(&mut self, _: &ZoomIn, _: &mut Window, cx: &mut Context<Self>) {
@@ -144,7 +199,9 @@ impl Workspace {
             return;
         }
         let size = f32::from(cx.theme().mono_font_size);
-        if (step > 0. && size >= MAX_EDITOR_FONT_SIZE) || (step < 0. && size <= MIN_EDITOR_FONT_SIZE) {
+        if (step > 0. && size >= MAX_EDITOR_FONT_SIZE)
+            || (step < 0. && size <= MIN_EDITOR_FONT_SIZE)
+        {
             return;
         }
         self.settings.editor_zoom += step;
@@ -155,7 +212,11 @@ impl Workspace {
     /// events itself during the bubble phase to scroll, so this watches the
     /// editor's area in the capture phase and stops the event before it gets
     /// there.
-    pub(super) fn render_with_zoom_wheel(&self, editor: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_with_zoom_wheel(
+        &self,
+        editor: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let this = cx.entity().downgrade();
         let overlay = canvas(
             // A normal hitbox doesn't block clicks; it just tells whether the
@@ -165,7 +226,10 @@ impl Workspace {
                 let this = this.clone();
                 let hitbox = hitbox.clone();
                 window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Capture || !event.modifiers.control || !hitbox.is_hovered(window) {
+                    if phase != DispatchPhase::Capture
+                        || !event.modifiers.control
+                        || !hitbox.is_hovered(window)
+                    {
                         return;
                     }
                     _ = this.update(cx, |workspace, cx| workspace.zoom_with_wheel(event, cx));
