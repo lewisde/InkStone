@@ -38,6 +38,12 @@ pub(super) fn open_workspace(
     let storage = Storage::in_dir(dir);
     cx.update(|cx| {
         gpui_kit::init(cx);
+        // Dialogs slide in over a 0.25s animation; the gpui-component dialog
+        // tests reduce motion so the entrance settles on the first frame, and
+        // without this a click computed mid-animation can miss its target.
+        // Seen failing on CI (closing_an_unsaved_tab, quitting_asks_about_each)
+        // and passing on rerun — a race, not a product bug.
+        cx.set_reduce_motion(true);
         crate::theme::init(storage.themes_dir(), cx);
         super::init(cx);
 
