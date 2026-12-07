@@ -15,13 +15,37 @@ Where the two disagree, the source wins.
 
 ## Ranked, most valuable first
 
-### 1. macOS fails 15 tests in CI, and 14 of them are deterministic
+### 1. ~~macOS fails 15 tests in CI, and 14 of them are deterministic~~ — CLOSED
 
-Linux and Windows are green at the same commits. Only macOS is red: 179 pass, 15 fail.
+**Closed 2026-12-07.** macOS is green. Evidence, both after the Find-in-Files chord
+fix landed:
 
-Ranked first because it is the only open item with a failing test suite attached, and
+- Run `47598202004` on `25aa6f6` (*"fix: bind the Find in Files chord in the global
+  and Input contexts"*, 2026-12-06) — `build (linux)`, `build (windows)`,
+  `build (macos)` all success.
+- Run `47903910389` on `eef0468` (2026-12-07) — all three success. The macOS `Test`
+  step reports `test result: ok. 195 passed; 0 failed; 0 ignored`.
+
+So the re-run this item was waiting for happened, and it passed. **The "next pass"
+investigation described below is no longer needed** — no one should spend time
+establishing where the cursor lands after `type_text`, because the tests now pass.
+
+Worth recording as a correction to the reasoning below: this item argued the
+`secondary-` conversion "was never going to fix these," because the failures looked
+like cursor placement rather than key mapping. macOS is now fully green with that
+conversion in place, so either the chord work did resolve them or a later change
+did. The distinction is settled by the runs, not by the theory — and the theory lost.
+Keep the analysis below anyway; the negative result is still useful if a
+cursor-placement regression ever reappears.
+
+<details>
+<summary>Original analysis (kept for the negative result)</summary>
+
+Linux and Windows were green at the same commits. Only macOS was red: 179 pass, 15 fail.
+
+Ranked first because it was the only open item with a failing test suite attached, and
 because the obvious theory — that the `ctrl-` spelling was wrong on macOS — turned out
-to be mostly irrelevant. Record that before someone re-derives it.
+to be mostly irrelevant.
 
 **Update 2026-12-05.** The `cmd-home`, `cmd-end`, `cmd-shift-home` and
 `cmd-shift-end` chords are now bound in `src/workspace/mod.rs` `init` (context
@@ -40,46 +64,48 @@ failures listed below now pass.
   Fixed by binding the chord in the global (no-context) and `"Input"` contexts
   in `src/workspace/find_in_files.rs` `init`, so it outranks gpui-base's
   `Replace` binding; the test presses stay on `secondary-shift-f`
-  (`src/workspace/navigation_tests.rs` lines 58 and 77). The macOS CI needs a
-  re-run to confirm `Cmd+Shift+F` now opens Find in Files there.
+  (`src/workspace/navigation_tests.rs` lines 58 and 77).
 
-**What the three runs say.** Across `29e75fe`, `2f00531` and `b954f96` the failing set
+**What the three runs said.** Across `29e75fe`, `2f00531` and `b954f96` the failing set
 has been 18, 16, 15. Four tests were fixed by binding chords as `secondary-`
 (`applying_a_color_keeps_the_format_and_undoes_in_one_step`, `ctrl_g_jumps_to_a_line`,
 `saving_trims_line_ends_and_undo_brings_them_back`,
 `sort_lines_runs_on_the_whole_file_as_one_undo_step`), two others broke and later
-recovered, and **the remaining 14 have byte-identical assertion values in all three
+recovered, and **the remaining 14 had byte-identical assertion values in all three
 runs**. Identical values across runs means deterministic, not flaky.
 
-**They are a cursor-placement bug, not a key-mapping bug.** Every one of the 14 shares
+**They were a cursor-placement bug, not a key-mapping bug.** Every one of the 14 shared
 a single signature: the cursor or selection lands somewhere the test did not expect,
 usually at the document end instead of the start.
 
-- `find_tests` (all three) report `"3 of 3"` where `"1 of 3"` is expected — the
+- `find_tests` (all three) reported `"3 of 3"` where `"1 of 3"` is expected — the
   cursor was on the last match, i.e. still at the end, so the `secondary-home` in the
   `workspace_with` helper did not move it
-- `colors_are_found_on_open_and_follow_typing` returns the two colors in reverse
+- `colors_are_found_on_open_and_follow_typing` returned the two colors in reverse
   order — text typed after `secondary-end` landed at the document *start*
-- `line_shortcuts_duplicate_move_and_undo` duplicates the last line (`"a\nb\nc\nc"`)
+- `line_shortcuts_duplicate_move_and_undo` duplicated the last line (`"a\nb\nc\nc"`)
   where the first was expected (`"a\na\nb\nc"`)
-- `disk_tests` and `session_tests` show typed text joined the other way round
+- `disk_tests` and `session_tests` showed typed text joined the other way round
 
 **Control-modified keys do reach the keymap on macOS.** `navigation_tests` and
 `palette_tests` press `ctrl-w`, `ctrl-p`, `ctrl-shift-f`, `ctrl-shift-t` and were
-fully green before the conversion. So "macOS drops Control chords" is wrong, and the
+fully green before the conversion. So "macOS drops Control chords" was wrong, and the
 `secondary-` work — which is correct on its own merits and gives Mac users `Cmd+F`,
 `Cmd+S` — was never going to fix these.
 
 **The one genuinely new failure.** `navigation_tests::find_in_files_opens_the_match_at_
 its_line` failed on `assertion failed: dialog_open(cx, handle)` in the runs since
-the conversion. It was the chord collision described above, not a timing issue:
-the dialog assert runs before any clock advance, and the search debounce comes
-later in the test.
+the conversion. It was the chord collision described above, not a timing issue: the
+dialog assert runs before any clock advance, and the search debounce comes later in
+the test.
+
 
 **Next pass.** Establish where the cursor actually is after `type_text` into a fresh
 tab on macOS, and which of the first mover keys is being dropped. `find_tests` is the
 smallest reproduction: its helper types, presses `secondary-home`, then opens Find, and
 the very first assertion distinguishes the two.
+
+</details>
 
 ### 2. Clippy: 3 warnings, all pre-existing — fixed
 
@@ -244,8 +270,27 @@ So these do not get re-investigated:
 
 ---
 
-*195 tests pass locally as of 2026-12-05, and Linux and Windows CI were green.
-macOS CI needs a re-run with the restored `secondary-shift-f` Find in Files
-chord; the earlier green run used the `ctrl-shift-f` chord. Re-run
-`cargo test` and `cargo clippy --all-targets` before acting on the line
-numbers here.*
+*Verified by CI run `47903910389` (2026-12-07, commit `eef0468`), not by a local run:
+Linux 195 passed, macOS 195 passed, Windows 186 passed — 0 failed and 0 ignored on all
+three. Item 1's pending macOS re-run is done and green.*
+
+**How the test count is measured, because counting it by grep is a trap.** The suite
+uses two different test attributes:
+
+| Attribute | Count |
+| --- | --- |
+| `#[test]` | 120 |
+| `#[gpui_kit::test]` | 79 |
+| **total test functions** | **199** |
+
+`grep -c '#\[test\]' src/` returns 120 and looks like the whole suite. It is not —
+`#[gpui_kit::test]` wraps gpui's `TestAppContext` and accounts for the other 79. Anyone
+re-deriving this number should count both attributes, or just read the `test result:`
+line out of a CI log, which is what the numbers above come from.
+
+The 199-to-195 gap is platform gating (a few tests are `#[cfg(unix)]` or
+`#[cfg(target_os = ...)]`), and Windows runs 186 for the same reason. Neither number
+is a bug; do not "fix" the difference.
+
+Re-run `cargo test` and `cargo clippy --all-targets` before acting on the line
+numbers here — they were verified on 2026-12-04 and drift.
