@@ -9,6 +9,7 @@ mod file_tree;
 mod language;
 mod line_ops;
 mod links;
+mod llm;
 mod minimap;
 mod session;
 mod sidebar;
