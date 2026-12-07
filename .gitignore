@@ -2,7 +2,6 @@
 *.swp
 .DS_Store
 DOCS/
-packaging/aur/slate-1.0.1.tar.gz
 .local/
 
 # Scratch files an assistant session drops next to the checkout.
