@@ -18,3 +18,7 @@ ci_key_analysis.txt
 # Test scratch. TMPDIR points here, so the suite writes into the checkout, and it
 # only clears the dirs a run makes for itself — old runs pile up.
 unsloth-tmp/
+
+# Tool caches (gh, etc.) and session scratch notes written next to the checkout.
+.cache/
+SESSION_HANDOFF.md
