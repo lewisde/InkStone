@@ -32,11 +32,24 @@ establishing where the cursor lands after `type_text`, because the tests now pas
 
 Worth recording as a correction to the reasoning below: this item argued the
 `secondary-` conversion "was never going to fix these," because the failures looked
-like cursor placement rather than key mapping. macOS is now fully green with that
-conversion in place, so either the chord work did resolve them or a later change
-did. The distinction is settled by the runs, not by the theory — and the theory lost.
+like cursor placement rather than key mapping. macOS is now fully green, and the theory
+lost — but not for the reason the note above guessed.
+
+The real cause was **missing `cmd-shift-*` bindings for home and end** on macOS. Those
+chords were never included in the initial macOS keybinding work. Once the failing
+tests were identified it was clear that **cursor placement** was the symptom, not the
+cause: the keybindings that set cursor placement weren't taking effect. Specifying the
+correct mapping fixed the build.
+
+Separately, there was **work on where the keybindings live**, so that **gpui-kit
+wouldn't override them**. That's a distinct problem from the mapping gap, and it's
+easy to conflate the two — the fix was correct mappings in the right place, not a
+different chord table.
+
 Keep the analysis below anyway; the negative result is still useful if a
-cursor-placement regression ever reappears.
+cursor-placement regression ever reappears. If home/end-via-shift chords are added to
+any other platform, check both halves: that the chord is mapped, and that nothing
+higher in the dispatch order swallows it.
 
 <details>
 <summary>Original analysis (kept for the negative result)</summary>
