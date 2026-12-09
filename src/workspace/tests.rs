@@ -580,3 +580,59 @@ fn tab_colors_follow_the_mode_and_a_picked_color_wins(cx: &mut TestAppContext) {
     assert!(off[1].is_some());
     assert_eq!(off[2], None);
 }
+
+#[test]
+fn ai_completion_sanitizes_and_gates() {
+    use super::completions::{
+        ai_allowed, extract_context, sanitize_completion, should_fallback_to_chat,
+    };
+    use crate::llm::{AiSettings, LlmError};
+
+    assert_eq!(sanitize_completion("", "fn ", ""), None);
+    assert_eq!(sanitize_completion("main()", "fn ", "main()"), None);
+    let fenced = String::from("```\nname.len()\n```");
+    assert_eq!(
+        sanitize_completion(&fenced, "let x = ", ""),
+        Some("name.len()".into())
+    );
+
+    let raw = "let x = name.len()";
+    assert_eq!(
+        sanitize_completion(raw, "let x = ", ""),
+        Some("name.len()".into())
+    );
+    let raw = (0..20)
+        .map(|i| format!("line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let out = sanitize_completion(&raw, "", "").unwrap();
+    assert!(out.lines().count() <= 8);
+
+    let mut s = AiSettings::default();
+    // AI is off by default; inline completions are enabled when AI is on.
+    assert!(!ai_allowed(&s, "rs"));
+    s.enabled = true;
+    assert!(ai_allowed(&s, "rs"));
+    assert!(!ai_allowed(&s, "markdown"));
+    s.inline_completions = false;
+    assert!(!ai_allowed(&s, "rs"));
+    s.inline_completions = true;
+    s.enabled = false;
+    assert!(!ai_allowed(&s, "rs"));
+
+    assert!(!should_fallback_to_chat(&LlmError::Config("x".into())));
+    assert!(should_fallback_to_chat(&LlmError::HttpStatus {
+        status: 404,
+        body: String::new()
+    }));
+    assert!(should_fallback_to_chat(&LlmError::HttpStatus {
+        status: 501,
+        body: String::new()
+    }));
+
+    let text = "prefix BODY suffix".to_string();
+    let cursor = "prefix BODY".len();
+    let (prefix, suffix) = extract_context(text, cursor, 4, 3);
+    assert_eq!(prefix, "BODY");
+    assert_eq!(suffix, " su");
+}

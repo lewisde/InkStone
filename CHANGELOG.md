@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### ✨ Editor
+
+- Stage 1 inline AI completions: a composite provider can show ghost-text suggestions in code files from a local OpenAI-compatible model (FIM with chat fallback), with word-completion fallback, debounce/timeout, and AI completion settings. Tab accepts, Escape dismisses
+
 ### 🖥️ Cross-platform
 
 - Slate now runs on macOS, Windows, and X11 Linux, not just Wayland. Config and state go to the right place on each system: the XDG directories on Linux and BSD, `Application Support` on macOS, and `%APPDATA%` / `%LOCALAPPDATA%` on Windows

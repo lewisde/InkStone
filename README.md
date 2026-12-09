@@ -33,7 +33,7 @@
 - A live Markdown preview (`Ctrl+Shift+V`) that opens next to the editor and updates as you type
 - Color swatches: a small square after any line with a hex, `rgb()`, or `hsl()` color in it. Click it (or run Edit Color from the palette with your cursor on the value) to pick a new color, and Slate rewrites the value in the same format
 - Word completion: as you type, the rest of a word from the same file (or another open tab) shows up in gray, and Tab accepts it
-- Local AI: an optional OpenAI-compatible endpoint for local models (Ollama, llama.cpp, LM Studio, vLLM), with a chat model and a smaller completion model, configured under Settings → AI. Off by default
+- Local AI: an optional OpenAI-compatible loopback endpoint for local models (Ollama, llama.cpp, LM Studio, vLLM), with a chat model and a smaller completion model, configured under Settings → AI. Off by default
 - A command palette (`Ctrl+Shift+P`) for running any command by name, with its shortcut shown next to it
 - A settings panel (`Ctrl+,`) for the theme, interface and editor fonts, font sizes, tab width, word wrap, the minimap, color swatches, word completion, trimming whitespace on save, session restore, tab color mode, hidden files, and the local AI endpoint and models
 
@@ -75,7 +75,7 @@ Slate only opens UTF-8 text. Binary files and other encodings get an error messa
 
 Your preferences live in `~/.config/slate/settings.json`, and custom themes go in `~/.config/slate/themes/`. Recent files and tab colors live in `~/.local/state/slate/state.json`, and your last session (including the text of unsaved tabs) lives in `~/.local/state/slate/session.json`. They're all plain JSON, so you can edit or delete them. Slate falls back to defaults if one is missing.
 
-The optional local AI settings live under the `ai` key of that file: turn it on, set the OpenAI-compatible endpoint (Ollama's default is `http://localhost:11434/v1`), and pick the chat and completion models. Leaving a key out keeps the default. Slate talks to local servers only, so HTTPS endpoints aren't accepted yet. The same values are editable under Settings → AI, where Test Connection checks the server and lists the models it offers.
+The optional local AI settings live under the `ai` key of that file: turn it on, set the OpenAI-compatible endpoint (Ollama's default is `http://localhost:11434/v1`), and pick the chat and completion models. Leaving a key out keeps the default. Slate talks to local loopback HTTP servers only (localhost/127.0.0.1/::1); non-loopback and HTTPS endpoints aren't accepted yet. The same values are editable under Settings → AI, where Test Connection checks the server and lists the models it offers.
 
 ### Custom themes
 

@@ -15,18 +15,33 @@ use super::buffer::BufferId;
 use crate::llm::{self, AiSettings, CompletionMode};
 use crate::word_complete;
 
-/// Exposed for tests: build a provider without wiring editor state.
 #[cfg(test)]
-pub(super) fn provider_for_test(
-    workspace: WeakEntity<Workspace>,
-    id: BufferId,
-    debounce_ms: Arc<AtomicU64>,
-) -> Rc<dyn CompletionProvider> {
-    Rc::new(CompositeCompleter {
-        workspace,
-        id,
-        debounce_ms,
-    })
+pub(super) fn extract_context(
+    text: String,
+    offset: usize,
+    max_prefix: usize,
+    max_suffix: usize,
+) -> (String, String) {
+    let offset = offset.min(text.len());
+    let prefix_start = text[..offset]
+        .char_indices()
+        .rev()
+        .nth(max_prefix.saturating_sub(1))
+        .map(|(i, _)| i)
+        .unwrap_or(0);
+    let suffix_end = text[offset..]
+        .char_indices()
+        .nth(max_suffix)
+        .map(|(i, _)| offset + i)
+        .unwrap_or(text.len());
+    (
+        text[prefix_start..offset].to_string(),
+        text[offset..suffix_end].to_string(),
+    )
+}
+
+pub(super) fn ai_allowed(settings: &AiSettings, language: &str) -> bool {
+    settings.enabled && settings.inline_completions && !matches!(language, "markdown" | "plain")
 }
 
 const WORD_SEARCH_LINES: usize = 2000;
@@ -82,7 +97,7 @@ impl CompositeCompleter {
                 .iter()
                 .find(|buffer| buffer.id == self.id)?;
             let language = buffer.document.language().id.to_string();
-            if matches!(language.as_str(), "markdown" | "plain") {
+            if !ai_allowed(&settings, &language) {
                 return None;
             }
             let path = buffer.document.path().map(|p| p.display().to_string());
@@ -330,14 +345,13 @@ async fn request_completion(
 }
 
 pub(super) fn should_fallback_to_chat(err: &llm::LlmError) -> bool {
-    let message = err.to_string().to_lowercase();
-    message.contains("404")
-        || message.contains("405")
-        || message.contains("not found")
-        || message.contains("unsupported")
-        || message.contains("unknown")
-        || message.contains("does not support")
-        || message.contains("no such")
+    matches!(
+        err,
+        llm::LlmError::HttpStatus {
+            status: 400 | 404 | 405 | 415 | 501,
+            ..
+        }
+    )
 }
 
 pub(super) fn sanitize_completion(raw: &str, prefix: &str, suffix: &str) -> Option<String> {

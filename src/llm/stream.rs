@@ -63,12 +63,21 @@ pub struct SseParser {
 }
 
 const MAX_SSE_LINE_BYTES: usize = 1024 * 1024;
+const MAX_SSE_BUFFER_BYTES: usize = 2 * 1024 * 1024;
 
 impl SseParser {
     /// Appends `bytes` and returns every complete event found so far.
     pub fn push(&mut self, bytes: &[u8]) -> Vec<SseEvent> {
         self.buffer.extend_from_slice(bytes);
         let mut events = Vec::new();
+        if self.buffer.len() > MAX_SSE_BUFFER_BYTES && !self.buffer.contains(&b'\n') {
+            self.buffer.clear();
+            self.done = true;
+            events.push(SseEvent::Malformed(
+                "SSE buffer exceeded limit without a newline".into(),
+            ));
+            return events;
+        }
 
         while let Some(end) = self.buffer.iter().position(|byte| *byte == b'\n') {
             // Keep any partial UTF-8 in the buffer until its line is complete.
@@ -212,6 +221,17 @@ mod tests {
         assert!(matches!(&events[0], SseEvent::Malformed(message) if message.contains("expected")));
         assert_eq!(events[1], SseEvent::Chunk(StreamChunk { choices: vec![] }));
         assert_eq!(events[2], SseEvent::Done);
+    }
+
+    #[test]
+    fn oversized_line_without_newline_is_rejected() {
+        let mut parser = SseParser::default();
+        let bytes = vec![b'a'; super::MAX_SSE_BUFFER_BYTES + 1];
+        let events = parser.push(&bytes);
+        assert!(
+            matches!(&events[0], SseEvent::Malformed(message) if message.contains("exceeded limit"))
+        );
+        assert!(parser.is_done());
     }
 
     #[test]

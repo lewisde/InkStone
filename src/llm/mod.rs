@@ -147,6 +147,7 @@ pub struct Client {
     model: Option<String>,
     completion_model: Option<String>,
     request_timeout: Duration,
+    resolved_completion_model: std::sync::Arc<tokio::sync::Mutex<Option<String>>>,
 }
 
 impl Client {
@@ -197,6 +198,7 @@ impl Client {
             model: non_empty(settings.chat_model.as_deref()).map(str::to_string),
             completion_model: non_empty(settings.completion_model.as_deref()).map(str::to_string),
             request_timeout,
+            resolved_completion_model: std::sync::Arc::new(tokio::sync::Mutex::new(None)),
         })
     }
 
@@ -220,6 +222,9 @@ impl Client {
         if let Some(model) = self.completion_model.clone().or_else(|| self.model.clone()) {
             return Ok(model);
         }
+        if let Some(model) = self.resolved_completion_model.lock().await.clone() {
+            return Ok(model);
+        }
         let mut models = self.list_models().await?;
         if models.is_empty() {
             return Err(LlmError::Config(
@@ -227,7 +232,9 @@ impl Client {
                     .into(),
             ));
         }
-        Ok(models.remove(0))
+        let model = models.remove(0);
+        *self.resolved_completion_model.lock().await = Some(model.clone());
+        Ok(model)
     }
 
     fn url(&self, path: &str) -> String {

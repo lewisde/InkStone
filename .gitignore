@@ -32,3 +32,5 @@ docs/updated-project-folder.json
 docs/macos-cmd-shift-f-binding-order.json
 _tmp_patch.py
 src/src/
+# Local review notes.
+docs/code-review-*.md
