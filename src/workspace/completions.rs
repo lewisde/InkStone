@@ -1,0 +1,401 @@
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use gpui_kit::component::input::{CompletionProvider, EditorState, Rope, RopeExt as _};
+use gpui_kit::*;
+use lsp_types::{
+    CompletionContext, CompletionResponse, InlineCompletionContext, InlineCompletionItem,
+    InlineCompletionResponse,
+};
+
+use super::Workspace;
+use super::buffer::BufferId;
+use crate::llm::{self, AiSettings, CompletionMode};
+use crate::word_complete;
+
+/// Exposed for tests: build a provider without wiring editor state.
+#[cfg(test)]
+pub(super) fn provider_for_test(
+    workspace: WeakEntity<Workspace>,
+    id: BufferId,
+    debounce_ms: Arc<AtomicU64>,
+) -> Rc<dyn CompletionProvider> {
+    Rc::new(CompositeCompleter {
+        workspace,
+        id,
+        debounce_ms,
+    })
+}
+
+const WORD_SEARCH_LINES: usize = 2000;
+const OTHER_TAB_LINES: usize = 5000;
+const MAX_PREFIX_CHARS: usize = 2000;
+const MAX_SUFFIX_CHARS: usize = 1000;
+
+#[derive(Debug, Clone)]
+struct CompletionRequest {
+    prefix: String,
+    suffix: String,
+    language: String,
+    path: Option<String>,
+    mode: CompletionMode,
+    max_tokens: u32,
+    timeout: Duration,
+}
+
+pub(super) fn enable(
+    editor: &mut EditorState,
+    id: BufferId,
+    workspace: WeakEntity<Workspace>,
+    debounce_ms: Arc<AtomicU64>,
+) {
+    editor.lsp_mut().completion_provider = Some(Rc::new(CompositeCompleter {
+        workspace,
+        id,
+        debounce_ms,
+    }));
+}
+
+struct CompositeCompleter {
+    workspace: WeakEntity<Workspace>,
+    id: BufferId,
+    debounce_ms: Arc<AtomicU64>,
+}
+
+impl CompositeCompleter {
+    fn read_workspace<R>(&self, cx: &App, f: impl FnOnce(&Workspace) -> R) -> Option<R> {
+        let workspace = self.workspace.upgrade()?;
+        Some(f(&workspace.read(cx)))
+    }
+
+    fn ai_context(&self, cx: &App) -> Option<(llm::Client, AiSettings, String, Option<String>)> {
+        self.read_workspace(cx, |workspace| {
+            let settings = workspace.settings.ai.clone();
+            if !settings.enabled || !settings.inline_completions {
+                return None;
+            }
+            let client = workspace.ai_client.clone().ok()?;
+            let buffer = workspace
+                .buffers
+                .iter()
+                .find(|buffer| buffer.id == self.id)?;
+            let language = buffer.document.language().id.to_string();
+            if matches!(language.as_str(), "markdown" | "plain") {
+                return None;
+            }
+            let path = buffer.document.path().map(|p| p.display().to_string());
+            Some((client, settings, language, path))
+        })?
+    }
+
+    fn word_enabled(&self, cx: &App) -> bool {
+        self.read_workspace(cx, |workspace| workspace.settings.word_complete)
+            .unwrap_or(false)
+    }
+
+    fn word_suggestion(
+        &self,
+        text: &Rope,
+        offset: usize,
+        cx: &mut App,
+    ) -> Task<Result<InlineCompletionResponse>> {
+        let Some(workspace) = self.workspace.upgrade() else {
+            return Task::ready(Ok(InlineCompletionResponse::Array(Vec::new())));
+        };
+        let workspace = workspace.read(cx);
+        if !workspace.settings.word_complete {
+            return Task::ready(Ok(InlineCompletionResponse::Array(Vec::new())));
+        }
+        let others: Vec<Rope> = workspace
+            .buffers
+            .iter()
+            .filter(|buffer| buffer.id != self.id)
+            .map(|buffer| buffer.editor.read(cx).text().clone())
+            .collect();
+        let text = text.clone();
+        cx.background_spawn(async move {
+            Ok(InlineCompletionResponse::Array(word_items(
+                text, offset, others,
+            )))
+        })
+    }
+}
+
+impl CompletionProvider for CompositeCompleter {
+    fn completions(
+        &self,
+        _: &Rope,
+        _: usize,
+        _: CompletionContext,
+        _: &mut Window,
+        _: &mut App,
+    ) -> Task<Result<CompletionResponse>> {
+        Task::ready(Ok(CompletionResponse::Array(Vec::new())))
+    }
+
+    fn inline_completion(
+        &self,
+        text: &Rope,
+        offset: usize,
+        _trigger: InlineCompletionContext,
+        _window: &mut Window,
+        cx: &mut App,
+    ) -> Task<Result<InlineCompletionResponse>> {
+        let Some((client, settings, language, path)) = self.ai_context(cx) else {
+            return self.word_suggestion(text, offset, cx);
+        };
+
+        let rope = text.clone();
+        let word_fallback = self.word_enabled(cx);
+        let others: Vec<Rope> = self
+            .workspace
+            .upgrade()
+            .map(|workspace| {
+                let workspace = workspace.read(cx);
+                workspace
+                    .buffers
+                    .iter()
+                    .filter(|buffer| buffer.id != self.id)
+                    .map(|buffer| buffer.editor.read(cx).text().clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let request = CompletionRequest {
+            prefix: String::new(),
+            suffix: String::new(),
+            language,
+            path,
+            mode: settings.completion_mode,
+            max_tokens: settings.completion_max_tokens.clamp(1, 256),
+            timeout: Duration::from_millis(settings.completion_timeout_ms.clamp(100, 30_000)),
+        };
+
+        cx.background_spawn(async move {
+            let (prefix, suffix) = slice_context(&rope, offset);
+            if prefix.trim().is_empty() {
+                return Ok(word_fallback_items(word_fallback, rope, offset, others));
+            }
+            let mut request = request;
+            request.prefix = prefix;
+            request.suffix = suffix;
+
+            match request_completion(&client, &request).await {
+                Ok(Some(insert_text)) => Ok(InlineCompletionResponse::Array(vec![
+                    InlineCompletionItem {
+                        insert_text,
+                        filter_text: None,
+                        range: None,
+                        command: None,
+                        insert_text_format: None,
+                    },
+                ])),
+                Ok(None) | Err(_) => Ok(word_fallback_items(word_fallback, rope, offset, others)),
+            }
+        })
+    }
+
+    fn inline_completion_debounce(&self) -> Duration {
+        Duration::from_millis(self.debounce_ms.load(Ordering::Relaxed).max(50))
+    }
+
+    fn is_completion_trigger(&self, _: usize, _: &str, _: &mut App) -> bool {
+        false
+    }
+}
+
+fn word_items(text: Rope, offset: usize, others: Vec<Rope>) -> Vec<InlineCompletionItem> {
+    let others: Vec<String> = others
+        .iter()
+        .map(|other| {
+            other
+                .slice_lines(0..other.lines_len().min(OTHER_TAB_LINES))
+                .to_string()
+        })
+        .collect();
+    let row = text.offset_to_point(offset).row;
+    let first = row.saturating_sub(WORD_SEARCH_LINES);
+    let last = (row + WORD_SEARCH_LINES + 1).min(text.lines_len());
+    let window = text.slice_lines(first..last).to_string();
+    let cursor = offset - text.line_start_offset(first);
+    word_complete::suggest(&window, cursor, &others)
+        .map(|insert_text| InlineCompletionItem {
+            insert_text,
+            filter_text: None,
+            range: None,
+            command: None,
+            insert_text_format: None,
+        })
+        .into_iter()
+        .collect()
+}
+
+fn word_fallback_items(
+    enabled: bool,
+    text: Rope,
+    offset: usize,
+    others: Vec<Rope>,
+) -> InlineCompletionResponse {
+    if !enabled {
+        return InlineCompletionResponse::Array(Vec::new());
+    }
+    InlineCompletionResponse::Array(word_items(text, offset, others))
+}
+
+fn slice_context(text: &Rope, offset: usize) -> (String, String) {
+    let text = text.to_string();
+    let offset = offset.min(text.len());
+    let offset = floor_char_boundary(&text, offset);
+    let prefix_start = floor_char_boundary(&text, offset.saturating_sub(MAX_PREFIX_CHARS));
+    let suffix_end = ceil_char_boundary(&text, (offset + MAX_SUFFIX_CHARS).min(text.len()));
+    (
+        text[prefix_start..offset].to_string(),
+        text[offset..suffix_end].to_string(),
+    )
+}
+
+fn floor_char_boundary(text: &str, mut index: usize) -> usize {
+    index = index.min(text.len());
+    while index > 0 && !text.is_char_boundary(index) {
+        index -= 1;
+    }
+    index
+}
+
+fn ceil_char_boundary(text: &str, mut index: usize) -> usize {
+    index = index.min(text.len());
+    while index < text.len() && !text.is_char_boundary(index) {
+        index += 1;
+    }
+    index
+}
+
+async fn request_completion(
+    client: &llm::Client,
+    request: &CompletionRequest,
+) -> Result<Option<String>, llm::LlmError> {
+    let raw = match request.mode {
+        CompletionMode::Fim => {
+            client
+                .complete_fim(
+                    &request.prefix,
+                    &request.suffix,
+                    request.max_tokens,
+                    request.timeout,
+                )
+                .await?
+        }
+        CompletionMode::Chat => {
+            client
+                .complete_chat(
+                    &request.prefix,
+                    &request.suffix,
+                    &request.language,
+                    request.path.as_deref(),
+                    request.max_tokens,
+                    request.timeout,
+                )
+                .await?
+        }
+        CompletionMode::Auto => {
+            match client
+                .complete_fim(
+                    &request.prefix,
+                    &request.suffix,
+                    request.max_tokens,
+                    request.timeout,
+                )
+                .await
+            {
+                Ok(text) => text,
+                Err(err) if should_fallback_to_chat(&err) => {
+                    client
+                        .complete_chat(
+                            &request.prefix,
+                            &request.suffix,
+                            &request.language,
+                            request.path.as_deref(),
+                            request.max_tokens,
+                            request.timeout,
+                        )
+                        .await?
+                }
+                Err(err) => return Err(err),
+            }
+        }
+    };
+
+    Ok(sanitize_completion(&raw, &request.prefix, &request.suffix))
+}
+
+pub(super) fn should_fallback_to_chat(err: &llm::LlmError) -> bool {
+    let message = err.to_string().to_lowercase();
+    message.contains("404")
+        || message.contains("405")
+        || message.contains("not found")
+        || message.contains("unsupported")
+        || message.contains("unknown")
+        || message.contains("does not support")
+        || message.contains("no such")
+}
+
+pub(super) fn sanitize_completion(raw: &str, prefix: &str, suffix: &str) -> Option<String> {
+    let mut text = raw.replace("\r\n", "\n");
+    if text.is_empty() {
+        return None;
+    }
+
+    if text.trim_start().starts_with("```") {
+        if let Some(first_newline) = text.find('\n') {
+            let rest = &text[first_newline + 1..];
+            if let Some(end) = rest.rfind("```") {
+                text = rest[..end].trim_end_matches('\n').to_string();
+            } else {
+                text = rest.to_string();
+            }
+        }
+    }
+
+    if !prefix.is_empty() && text.starts_with(prefix) {
+        text = text[prefix.len()..].to_string();
+    }
+    let prefix_tail = prefix
+        .rsplit_once('\n')
+        .map(|(_, tail)| tail)
+        .unwrap_or(prefix);
+    if !prefix_tail.is_empty() && text.starts_with(prefix_tail) {
+        text = text[prefix_tail.len()..].to_string();
+    }
+
+    if prefix.ends_with('\n') && text.starts_with('\n') {
+        text = text[1..].to_string();
+    }
+
+    if text.trim().is_empty() {
+        return None;
+    }
+
+    let suffix_prefix = suffix
+        .chars()
+        .take(text.chars().count())
+        .collect::<String>();
+    if !suffix_prefix.is_empty() && suffix_prefix == text {
+        return None;
+    }
+    if !suffix.is_empty() && suffix.starts_with(&text) {
+        return None;
+    }
+
+    let mut lines: Vec<&str> = text.lines().collect();
+    if lines.len() > 8 {
+        lines.truncate(8);
+        text = lines.join("\n");
+    }
+    if text.chars().count() > 300 {
+        text = text.chars().take(300).collect();
+    }
+
+    let text = text.trim_end_matches('\n').to_string();
+    if text.is_empty() { None } else { Some(text) }
+}

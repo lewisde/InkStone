@@ -6,9 +6,9 @@ use gpui_kit::component::text::TextViewState;
 use gpui_kit::*;
 
 use super::Workspace;
+use super::completions;
 use super::links;
 use super::minimap::MinimapState;
-use super::word_complete;
 use crate::color_values::ColorLine;
 use crate::document::Document;
 use crate::tab_color::TabColor;
@@ -150,7 +150,15 @@ impl Buffer {
                 .show_whitespaces(show_whitespace)
                 .tab_size(tab_size(indent));
             links::enable(&mut state, id, workspace.clone());
-            word_complete::enable(&mut state, id, workspace);
+            completions::enable(
+                &mut state,
+                id,
+                workspace.clone(),
+                workspace
+                    .upgrade()
+                    .map(|ws| ws.read(cx).ai_completion_debounce_ms.clone())
+                    .unwrap_or_else(|| std::sync::Arc::new(std::sync::atomic::AtomicU64::new(300))),
+            );
             state
         });
         if !text.is_empty() {

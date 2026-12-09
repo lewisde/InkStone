@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::button::Button;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectState};
 use gpui_kit::component::setting::{
     NumberFieldOptions, SettingField, SettingGroup, SettingItem, SettingPage,
@@ -11,6 +12,7 @@ use gpui_kit::*;
 
 use super::chrome::display_dir;
 use super::{OpenSettings, Workspace};
+use crate::llm::{AiSettings, CompletionMode, DEFAULT_BASE_URL, LlmError};
 use crate::storage::{MenuStyle, Settings, TabColorMode};
 use crate::text_format::{DEFAULT_INDENT_WIDTH, MAX_INDENT_WIDTH, MIN_INDENT_WIDTH};
 use crate::theme::{DEFAULT_THEME_NAME, FontLists, ThemeCatalog};
@@ -124,6 +126,7 @@ fn settings_view(
                 font_group(this, ui_fonts, editor_fonts),
             ]),
             SettingPage::new("General").groups(general_groups(this)),
+            ai_page(this),
         ])
 }
 
@@ -422,4 +425,222 @@ fn general_groups(this: &WeakEntity<Workspace>) -> [SettingGroup; 4] {
             .title("Sidebar")
             .item(SettingItem::new("Show hidden files", hidden)),
     ]
+}
+
+fn ai_page(this: &WeakEntity<Workspace>) -> SettingPage {
+    let (get_enabled, set_enabled) = (this.clone(), this.clone());
+    let enabled = SettingField::switch(
+        move |cx| current(&get_enabled, cx).ai.enabled,
+        move |enabled, cx| edit_ai(&set_enabled, cx, |ai| ai.enabled = enabled),
+    )
+    .default_value(false);
+
+    let (get_url, set_url) = (this.clone(), this.clone());
+    let base_url = SettingField::input(
+        move |cx| current(&get_url, cx).ai.base_url.clone().into(),
+        move |url: SharedString, cx| {
+            edit_ai(&set_url, cx, |ai| {
+                ai.base_url = url.as_ref().trim().to_string()
+            })
+        },
+    )
+    .default_value(DEFAULT_BASE_URL);
+
+    let (get_chat, set_chat) = (this.clone(), this.clone());
+    let chat_model = SettingField::input(
+        move |cx| {
+            current(&get_chat, cx)
+                .ai
+                .chat_model
+                .clone()
+                .unwrap_or_default()
+                .into()
+        },
+        move |model: SharedString, cx| {
+            let model = model.as_ref().trim().to_string();
+            edit_ai(&set_chat, cx, |ai| {
+                ai.chat_model = (!model.is_empty()).then_some(model);
+            });
+        },
+    );
+
+    let (get_completion, set_completion) = (this.clone(), this.clone());
+    let completion_model = SettingField::input(
+        move |cx| {
+            current(&get_completion, cx)
+                .ai
+                .completion_model
+                .clone()
+                .unwrap_or_default()
+                .into()
+        },
+        move |model: SharedString, cx| {
+            let model = model.as_ref().trim().to_string();
+            edit_ai(&set_completion, cx, |ai| {
+                ai.completion_model = (!model.is_empty()).then_some(model);
+            });
+        },
+    );
+
+    let (get_inline, set_inline) = (this.clone(), this.clone());
+    let inline_completions = SettingField::switch(
+        move |cx| current(&get_inline, cx).ai.inline_completions,
+        move |value, cx| edit_ai(&set_inline, cx, |ai| ai.inline_completions = value),
+    )
+    .default_value(true);
+
+    let (get_mode, set_mode) = (this.clone(), this.clone());
+    let completion_mode = SettingField::dropdown(
+        vec![
+            ("auto".into(), "Auto".into()),
+            ("fim".into(), "FIM (/completions)".into()),
+            ("chat".into(), "Chat (/chat/completions)".into()),
+        ],
+        move |cx| match current(&get_mode, cx).ai.completion_mode {
+            CompletionMode::Auto => "auto".into(),
+            CompletionMode::Fim => "fim".into(),
+            CompletionMode::Chat => "chat".into(),
+        },
+        move |mode: SharedString, cx| {
+            let mode = match mode.as_ref() {
+                "fim" => CompletionMode::Fim,
+                "chat" => CompletionMode::Chat,
+                _ => CompletionMode::Auto,
+            };
+            edit_ai(&set_mode, cx, |ai| ai.completion_mode = mode);
+        },
+    )
+    .default_value("auto");
+
+    let (get_debounce, set_debounce) = (this.clone(), this.clone());
+    let debounce = SettingField::number_input(
+        NumberFieldOptions {
+            min: 50.,
+            max: 5000.,
+            step: 50.,
+        },
+        move |cx| current(&get_debounce, cx).ai.completion_debounce_ms as f64,
+        move |value, cx| {
+            edit_ai(&set_debounce, cx, |ai| {
+                ai.completion_debounce_ms = (value as u64).clamp(50, 5000)
+            })
+        },
+    )
+    .default_value(300.0);
+
+    let (get_timeout, set_timeout) = (this.clone(), this.clone());
+    let timeout = SettingField::number_input(
+        NumberFieldOptions {
+            min: 100.,
+            max: 30000.,
+            step: 100.,
+        },
+        move |cx| current(&get_timeout, cx).ai.completion_timeout_ms as f64,
+        move |value, cx| {
+            edit_ai(&set_timeout, cx, |ai| {
+                ai.completion_timeout_ms = (value as u64).clamp(100, 30000)
+            })
+        },
+    )
+    .default_value(1500.0);
+
+    SettingPage::new("AI").groups([
+        SettingGroup::new().title("Local model").items([
+            SettingItem::new("Enable AI", enabled).description(
+                "Inline completions and the agent contact this server only while it is on",
+            ),
+            SettingItem::new("Endpoint", base_url).description(
+                "OpenAI-compatible base URL. Ollama's default is http://localhost:11434/v1",
+            ),
+        ]),
+        SettingGroup::new().title("Models").items([
+            SettingItem::new("Chat model", chat_model).description(
+                "Instruction and tool-calling model. Empty uses the server's first model",
+            ),
+            SettingItem::new("Completion model", completion_model).description(
+                "Smaller model for inline suggestions. Empty falls back to the chat model",
+            ),
+        ]),
+        SettingGroup::new().title("Inline completions").items([
+            SettingItem::new("AI inline completions", inline_completions).description(
+                "Show ghost-text suggestions in code files; Tab accepts, Escape dismisses",
+            ),
+            SettingItem::new("Completion mode", completion_mode)
+                .description("Auto tries FIM (/completions) then falls back to chat"),
+            SettingItem::new("Debounce (ms)", debounce)
+                .description("Pause after typing before requesting a suggestion"),
+            SettingItem::new("Timeout (ms)", timeout)
+                .description("Give up on a slow local model after this long"),
+        ]),
+        SettingGroup::new()
+            .title("Connection")
+            .items([
+                SettingItem::new("Test connection", test_connection_field(this))
+                    .description("Check that the server answers and see which models it offers"),
+            ]),
+    ])
+}
+
+fn edit_ai(this: &WeakEntity<Workspace>, cx: &mut App, change: impl FnOnce(&mut AiSettings)) {
+    _ = this.update(cx, |workspace, cx| workspace.update_ai_settings(cx, change));
+}
+
+fn test_connection_field(this: &WeakEntity<Workspace>) -> SettingField<SharedString> {
+    let this = this.clone();
+    SettingField::render(move |_, _, _| {
+        let this = this.clone();
+        Button::new("ai-test-connection")
+            .outline()
+            .small()
+            .label("Test Connection")
+            .on_click(move |_, window, cx| test_connection(&this, window, cx))
+    })
+}
+
+/// Asks the configured server for its model list and reports the outcome once,
+/// as a notification, rather than leaving a status line to go stale.
+fn test_connection(this: &WeakEntity<Workspace>, window: &mut Window, cx: &mut App) {
+    let client = match this.upgrade() {
+        Some(workspace) => workspace.read(cx).ai_client.clone(),
+        None => Err(LlmError::Config("Slate's window is closing.".into())),
+    };
+    let client = match client {
+        Ok(client) => client,
+        Err(err) => {
+            window.push_notification(Notification::error(err.to_string()).title("AI"), cx);
+            return;
+        }
+    };
+
+    let base = client.base_url().to_string();
+    let handle = window.window_handle();
+    window.push_notification(
+        Notification::info(format!("Checking {base}…")).title("AI"),
+        cx,
+    );
+
+    cx.spawn(async move |cx| {
+        let result = client.list_models().await;
+        _ = handle.update(cx, |_, window, cx| {
+            let note = match result {
+                Ok(models) if models.is_empty() => Notification::warning(format!(
+                    "Connected to {base}, but the server listed no models."
+                )),
+                Ok(models) => {
+                    let shown = models.iter().take(4).cloned().collect::<Vec<_>>();
+                    let remaining = models.len().saturating_sub(shown.len());
+                    let listed = shown.join(", ");
+                    let more = if remaining > 0 {
+                        format!(", and {remaining} more")
+                    } else {
+                        String::new()
+                    };
+                    Notification::success(format!("Connected to {base}. Models: {listed}{more}"))
+                }
+                Err(err) => Notification::error(err.to_string()),
+            };
+            window.push_notification(note.title("AI"), cx);
+        });
+    })
+    .detach();
 }

@@ -1,26 +1,3 @@
-mod activation;
-mod assets;
-mod color_values;
-mod diff;
-mod document;
-mod file_index;
-mod file_search;
-mod file_tree;
-mod language;
-mod line_ops;
-mod links;
-mod llm;
-mod minimap;
-mod session;
-mod sidebar;
-mod single_instance;
-mod storage;
-mod tab_color;
-mod text_format;
-mod theme;
-mod word_complete;
-mod workspace;
-
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -28,9 +5,9 @@ use futures::StreamExt as _;
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
-use crate::single_instance::{Claim, Request};
-use crate::storage::Storage;
-use crate::workspace::{
+use slate::single_instance::{Claim, Request};
+use slate::storage::Storage;
+use slate::workspace::{
     Build, CloseTab, DuplicateLine, FindInFiles, FindNext, FindPrevious, GoToLine, JoinLines,
     MoveLineDown, MoveLineUp, NewFile, NextTab, Open, OpenFolder, OpenSettings, PreviousTab,
     QuickOpen, Quit, ReopenClosedTab, Save, SaveAs, ToggleCommandPalette, ToggleComment,
@@ -117,96 +94,99 @@ fn main() {
         paths: file_args.clone(),
         token: activation_token(),
     };
-    let mut incoming = match single_instance::claim(&single_instance::socket_path(), &request) {
-        Ok(Claim::Forwarded) => return,
-        Ok(Claim::Primary(incoming)) => Some(incoming),
-        Err(err) => {
-            eprintln!("slate: can't share one window between launches: {err}");
-            None
-        }
-    };
+    let mut incoming =
+        match slate::single_instance::claim(&slate::single_instance::socket_path(), &request) {
+            Ok(Claim::Forwarded) => return,
+            Ok(Claim::Primary(incoming)) => Some(incoming),
+            Err(err) => {
+                eprintln!("slate: can't share one window between launches: {err}");
+                None
+            }
+        };
 
     let storage = Storage::from_env();
 
-    application().with_assets(assets::AppAssets).run(move |cx| {
-        init(cx);
-        theme::init(storage.themes_dir(), cx);
-        sidebar::init(cx);
-        workspace::init(cx);
-        cx.set_menus(build_menus());
+    application()
+        .with_assets(slate::assets::AppAssets)
+        .run(move |cx| {
+            init(cx);
+            slate::theme::init(storage.themes_dir(), cx);
+            slate::sidebar::init(cx);
+            slate::workspace::init(cx);
+            cx.set_menus(build_menus());
 
-        // Closing the last window ends the process, like any desktop editor.
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-
-        let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(480.), px(320.))),
-            window_decorations: Some(window_decorations()),
-            app_id: Some(APP_ID.into()),
-            ..TitleBar::window_options()
-        };
-
-        let opened = open_window(options, cx, |window, cx| {
-            cx.new(|cx| Workspace::new(storage, window, cx))
-        });
-        let (window, workspace) = match opened {
-            Ok(opened) => opened,
-            Err(err) => {
-                eprintln!("{}", window_error_message(&err.to_string()));
-                // Nothing has opened yet, so there's nothing to save or close.
-                // (`cx.quit()` here leaves GPUI's loop running with no window.)
-                std::process::exit(1);
-            }
-        };
-
-        // `slate a.md b.rs` opens each file in a tab, and a folder opens in the
-        // sidebar. A path that doesn't exist yet opens empty and is created on save.
-        // With no arguments, the last session comes back instead.
-        _ = window.update(cx, |_, window, cx| {
-            workspace.update(cx, |workspace, cx| {
-                if file_args.is_empty() {
-                    workspace.restore_session(window, cx);
-                }
-                for path in file_args {
-                    workspace.open_path(path, true, window, cx);
-                }
-            });
-        });
-
-        if let Some(mut incoming) = incoming.take() {
-            cx.spawn(async move |cx| {
-                let mut activator: Option<activation::Activator> = None;
-                while let Some(Request { paths, token }) = incoming.next().await {
-                    let opened = window.update(cx, |_, window, cx| {
-                        workspace.update(cx, |workspace, cx| {
-                            for path in paths {
-                                workspace.open_path(path, true, window, cx);
-                            }
-                        });
-                        if activator.is_none() {
-                            activator = activation::Activator::new(window);
-                        }
-                        match (token, &activator) {
-                            (Some(token), Some(activator)) => activator.activate(window, token),
-                            // X11, macOS, Windows, or no token: GPUI's own request.
-                            _ => window.activate_window(),
-                        }
-                    });
-                    if opened.is_err() {
-                        break;
-                    }
+            // Closing the last window ends the process, like any desktop editor.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
                 }
             })
             .detach();
-        }
-        cx.activate(true);
-    });
+
+            let bounds = Bounds::centered(None, size(px(1100.), px(720.)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(480.), px(320.))),
+                window_decorations: Some(window_decorations()),
+                app_id: Some(APP_ID.into()),
+                ..TitleBar::window_options()
+            };
+
+            let opened = open_window(options, cx, |window, cx| {
+                cx.new(|cx| Workspace::new(storage, window, cx))
+            });
+            let (window, workspace) = match opened {
+                Ok(opened) => opened,
+                Err(err) => {
+                    eprintln!("{}", window_error_message(&err.to_string()));
+                    // Nothing has opened yet, so there's nothing to save or close.
+                    // (`cx.quit()` here leaves GPUI's loop running with no window.)
+                    std::process::exit(1);
+                }
+            };
+
+            // `slate a.md b.rs` opens each file in a tab, and a folder opens in the
+            // sidebar. A path that doesn't exist yet opens empty and is created on save.
+            // With no arguments, the last session comes back instead.
+            _ = window.update(cx, |_, window, cx| {
+                workspace.update(cx, |workspace, cx| {
+                    if file_args.is_empty() {
+                        workspace.restore_session(window, cx);
+                    }
+                    for path in file_args {
+                        workspace.open_path(path, true, window, cx);
+                    }
+                });
+            });
+
+            if let Some(mut incoming) = incoming.take() {
+                cx.spawn(async move |cx| {
+                    let mut activator: Option<slate::activation::Activator> = None;
+                    while let Some(Request { paths, token }) = incoming.next().await {
+                        let opened = window.update(cx, |_, window, cx| {
+                            workspace.update(cx, |workspace, cx| {
+                                for path in paths {
+                                    workspace.open_path(path, true, window, cx);
+                                }
+                            });
+                            if activator.is_none() {
+                                activator = slate::activation::Activator::new(window);
+                            }
+                            match (token, &activator) {
+                                (Some(token), Some(activator)) => activator.activate(window, token),
+                                // X11, macOS, Windows, or no token: GPUI's own request.
+                                _ => window.activate_window(),
+                            }
+                        });
+                        if opened.is_err() {
+                            break;
+                        }
+                    }
+                })
+                .detach();
+            }
+            cx.activate(true);
+        });
 }
 
 fn build_menus() -> Vec<Menu> {
@@ -301,13 +281,6 @@ fn window_decorations() -> WindowDecorations {
     {
         WindowDecorations::Server
     }
-}
-
-/// Where the user home directory is, when the platform can tell us.
-pub(crate) fn home_dir() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
 }
 
 /// What to print when the window can't open. On Linux this is often a Vulkan

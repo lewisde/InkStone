@@ -157,7 +157,8 @@ mod imp {
 
     fn receive(mut stream: UnixStream) -> io::Result<Request> {
         let mut message = Vec::new();
-        stream.read_to_end(&mut message)?;
+        // Cap to avoid a local peer forcing unbounded allocation.
+        (&mut stream).take(1024 * 1024).read_to_end(&mut message)?;
         Ok(decode(&message))
     }
 }

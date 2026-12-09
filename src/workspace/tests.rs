@@ -415,6 +415,49 @@ fn theme_and_font_settings_apply_and_persist(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn ai_settings_update_and_persist(cx: &mut TestAppContext) {
+    let dir = test_dir("ai-settings");
+    let (_, workspace) = open_workspace(cx, &dir);
+
+    cx.update(|cx| {
+        workspace.update(cx, |workspace, cx| {
+            workspace.update_ai_settings(cx, |ai| {
+                ai.enabled = true;
+                ai.base_url = "http://localhost:1234/v1".into();
+                ai.chat_model = Some("qwen2.5-coder".into());
+                ai.completion_model = Some("qwen2.5-coder:1.5b".into());
+            });
+            let client = workspace
+                .ai_client
+                .as_ref()
+                .expect("the new endpoint should build a client");
+            assert_eq!(client.base_url(), "http://localhost:1234/v1");
+            assert_eq!(client.model(), Some("qwen2.5-coder"));
+            assert_eq!(client.completion_model(), Some("qwen2.5-coder:1.5b"));
+
+            // The client holds the selected model, so changing only the model
+            // must rebuild it too.
+            workspace.update_ai_settings(cx, |ai| {
+                ai.chat_model = Some("llama3.2".into());
+            });
+            assert_eq!(
+                workspace.ai_client.as_ref().unwrap().model(),
+                Some("llama3.2")
+            );
+        })
+    });
+
+    let settings = Storage::in_dir(&dir).load_settings();
+    assert!(settings.ai.enabled);
+    assert_eq!(settings.ai.base_url, "http://localhost:1234/v1");
+    assert_eq!(settings.ai.chat_model.as_deref(), Some("llama3.2"));
+    assert_eq!(
+        settings.ai.completion_model.as_deref(),
+        Some("qwen2.5-coder:1.5b")
+    );
+}
+
+#[gpui_kit::test]
 fn ctrl_comma_opens_settings_and_escape_closes_them(cx: &mut TestAppContext) {
     let (handle, _) = open_workspace(cx, &test_dir("settings-sheet"));
     let has_sheet = |cx: &mut TestAppContext| {

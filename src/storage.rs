@@ -35,6 +35,8 @@ pub struct Settings {
     pub trim_whitespace_on_save: bool,
     /// Suggest the rest of a word from open tabs as ghost text that Tab accepts.
     pub word_complete: bool,
+    /// Local AI endpoint and model choices. Off by default.
+    pub ai: crate::llm::AiSettings,
     /// How the title bar shows commands: icon buttons or a text menu bar.
     pub menu_style: MenuStyle,
     /// Theme name; `None` means Slate Dark.
@@ -66,6 +68,7 @@ impl Default for Settings {
             color_swatches: false,
             trim_whitespace_on_save: false,
             word_complete: true,
+            ai: crate::llm::AiSettings::default(),
             menu_style: MenuStyle::default(),
             theme: None,
             ui_font: None,
@@ -281,9 +284,31 @@ pub fn to_json<T: Serialize>(value: &T) -> String {
 pub fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+        }
     }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, contents)?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = path.with_extension(format!("json.tmp.{nonce}"));
+    {
+        use std::io::Write as _;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
+        file.write_all(contents.as_bytes())?;
+        file.sync_all()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+        }
+    }
     std::fs::rename(&tmp, path)
 }
 
@@ -329,6 +354,42 @@ mod tests {
             settings.indent_width, DEFAULT_INDENT_WIDTH,
             "a missing numeric key must not become 0"
         );
+    }
+
+    #[test]
+    fn ai_settings_keep_defaults_when_partially_present() {
+        let storage = Storage::in_dir(&temp_dir("ai"));
+        write_atomic(
+            &storage.settings_path(),
+            r#"{"ai": {"enabled": true, "base_url": "http://localhost:1234/v1"}}"#,
+        )
+        .unwrap();
+
+        let settings = storage.load_settings();
+        assert!(settings.ai.enabled);
+        assert_eq!(settings.ai.base_url, "http://localhost:1234/v1");
+        assert_eq!(
+            settings.ai.request_timeout_ms,
+            crate::llm::AiSettings::default().request_timeout_ms,
+            "missing AI keys must come from AiSettings::default"
+        );
+        assert_eq!(settings.ai.chat_model, None);
+    }
+
+    #[test]
+    fn ai_settings_round_trip_through_disk() {
+        let storage = Storage::in_dir(&temp_dir("ai-round-trip"));
+        let settings = Settings {
+            ai: crate::llm::AiSettings {
+                enabled: true,
+                chat_model: Some("qwen2.5-coder".into()),
+                completion_model: Some("qwen2.5-coder:1.5b".into()),
+                ..crate::llm::AiSettings::default()
+            },
+            ..Settings::default()
+        };
+        write_atomic(&storage.settings_path(), &to_json(&settings)).unwrap();
+        assert_eq!(storage.load_settings(), settings);
     }
 
     #[test]

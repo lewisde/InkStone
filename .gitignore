@@ -22,3 +22,13 @@ unsloth-tmp/
 # Tool caches (gh, etc.) and session scratch notes written next to the checkout.
 .cache/
 SESSION_HANDOFF.md
+
+# Session dumps / scratch review artifacts (may contain private content).
+docs/*-session*.json
+docs/*session*.json
+docs/agent-intellisense-for-local-llms.json
+docs/code-review-*-session*.md
+docs/updated-project-folder.json
+docs/macos-cmd-shift-f-binding-order.json
+_tmp_patch.py
+src/src/

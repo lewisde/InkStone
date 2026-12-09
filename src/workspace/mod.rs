@@ -2,6 +2,7 @@ mod buffer;
 mod chrome;
 mod color_swatches;
 mod compare;
+mod completions;
 mod disk_watch;
 mod editing;
 mod files;
@@ -172,6 +173,7 @@ enum BuildEvent {
 pub(super) struct BuildOutput {
     label: String,
     command: String,
+    command_id: u64,
     #[allow(dead_code)]
     cwd: PathBuf,
     running: bool,
@@ -189,6 +191,10 @@ pub struct Workspace {
     next_buffer_id: u64,
     storage: Storage,
     settings: Settings,
+    /// Rebuilt when the endpoint or timeouts change; cheap to clone per request.
+    ai_client: Result<crate::llm::Client, crate::llm::LlmError>,
+    /// Read by inline completion providers; updated when AI settings change.
+    ai_completion_debounce_ms: std::sync::Arc<std::sync::atomic::AtomicU64>,
     state: AppState,
     show_whitespace: bool,
     tab_scroll: ScrollHandle,
@@ -232,6 +238,10 @@ impl Workspace {
         });
 
         let settings = storage.load_settings();
+        let ai_client = crate::llm::Client::new(&settings.ai);
+        let ai_completion_debounce_ms = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(
+            settings.ai.completion_debounce_ms.max(50),
+        ));
         crate::theme::apply(&settings, cx);
         let themes_dir = ThemeCatalog::global(cx).custom_dir().to_path_buf();
         let theme_watcher = ThemeWatcher::new(&themes_dir, window, cx, Self::on_themes_changed)
@@ -266,6 +276,8 @@ impl Workspace {
             active: 0,
             next_buffer_id: 0,
             settings,
+            ai_client,
+            ai_completion_debounce_ms,
             state: storage.load_state(),
             storage,
             show_whitespace: false,
@@ -567,35 +579,47 @@ impl Workspace {
             .filter(|_| ext == Some("rs"))
             .filter(|_| root.is_none() && !cwd.join("Cargo.toml").is_file());
         let single_file_py = active_path.as_ref().filter(|_| ext == Some("py"));
+        #[derive(Clone)]
+        enum BuildCommand {
+            Shell(String),
+            Argv(Vec<std::ffi::OsString>),
+        }
         let (cmd, label) = if let Some(path) = single_file_rs {
-            let file = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("main.rs");
-            let out = path.file_stem().and_then(|n| n.to_str()).unwrap_or("a.out");
-            // Build the standalone file in its own directory, without assuming a Cargo project.
-            (format!("rustc {file:?} -o {out:?}"), "rustc")
+            let file = path.file_name().unwrap_or(path.as_os_str()).to_os_string();
+            let out = path
+                .file_stem()
+                .unwrap_or(std::ffi::OsStr::new("a.out"))
+                .to_os_string();
+            // Build the standalone file in its own directory without a shell so
+            // odd file names cannot inject commands.
+            (
+                BuildCommand::Argv(vec!["rustc".into(), file, "-o".into(), out]),
+                "rustc",
+            )
         } else if cwd.join("Cargo.toml").is_file() {
-            ("cargo build".to_string(), "Cargo build")
+            (
+                BuildCommand::Shell("cargo build".to_string()),
+                "Cargo build",
+            )
         } else if cwd.join("package.json").is_file() {
-            ("npm run build --if-present".to_string(), "npm build")
+            (
+                BuildCommand::Shell("npm run build --if-present".to_string()),
+                "npm build",
+            )
         } else if cwd.join("Makefile").is_file() || cwd.join("makefile").is_file() {
-            ("make".to_string(), "make")
+            (BuildCommand::Shell("make".to_string()), "make")
         } else if let Some(path) = single_file_py {
-            let file = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("script.py");
-            (format!("python3 {file:?}"), "Python")
+            let file = path.file_name().unwrap_or(path.as_os_str()).to_os_string();
+            (BuildCommand::Argv(vec!["python3".into(), file]), "Python")
         } else if let Some(path) = active_path.as_ref() {
             match path.extension().and_then(|e| e.to_str()) {
-                Some("rs") => ("cargo build".to_string(), "Cargo build"),
+                Some("rs") => (
+                    BuildCommand::Shell("cargo build".to_string()),
+                    "Cargo build",
+                ),
                 Some("py") => {
-                    let file = path
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("script.py");
-                    (format!("python3 {file:?}"), "Python")
+                    let file = path.file_name().unwrap_or(path.as_os_str()).to_os_string();
+                    (BuildCommand::Argv(vec!["python3".into(), file]), "Python")
                 }
                 _ => {
                     window.push_notification(
@@ -616,9 +640,19 @@ impl Workspace {
         use std::process::{Command, Stdio};
         use std::sync::{Arc, Mutex};
 
-        let mut child = match Command::new("sh")
-            .arg("-lc")
-            .arg(&cmd)
+        let mut command = match &cmd {
+            BuildCommand::Shell(cmd) => {
+                let mut command = Command::new("sh");
+                command.arg("-lc").arg(cmd);
+                command
+            }
+            BuildCommand::Argv(argv) => {
+                let mut command = Command::new(&argv[0]);
+                command.args(&argv[1..]);
+                command
+            }
+        };
+        let mut child = match command
             .current_dir(&cwd)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -639,9 +673,20 @@ impl Workspace {
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
 
+        let command_id = self.next_buffer_id;
+        self.next_buffer_id = self.next_buffer_id.wrapping_add(1);
+        let command_display = match &cmd {
+            BuildCommand::Shell(cmd) => cmd.clone(),
+            BuildCommand::Argv(argv) => argv
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" "),
+        };
         self.build_output = Some(BuildOutput {
             label: label.to_string(),
-            command: cmd.clone(),
+            command: command_display,
+            command_id,
             cwd: cwd.clone(),
             running: true,
             exit_code: None,
@@ -702,7 +747,6 @@ impl Workspace {
         drop(tx);
 
         let label_owned = label.to_string();
-        let cmd_for_check = cmd.clone();
         cx.spawn_in(window, async move |this, cx| {
             use futures::StreamExt as _;
             let mut rx = rx;
@@ -711,7 +755,7 @@ impl Workspace {
                     let Some(build) = workspace.build_output.as_mut() else {
                         return;
                     };
-                    if build.command != cmd_for_check {
+                    if build.command_id != command_id {
                         return;
                     }
                     match event {

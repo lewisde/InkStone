@@ -1,0 +1,38 @@
+//! Slate's library surface.
+//!
+//! The editor logic lives here so benchmarks and integration tests can reach
+//! the hot paths (color scans, session serialization, indent detection) without
+//! opening a window. The binary in `src/main.rs` is a thin shell over these
+//! modules.
+
+use std::path::PathBuf;
+
+pub mod activation;
+pub mod assets;
+pub mod color_values;
+pub mod diff;
+pub mod document;
+pub mod file_index;
+pub mod file_search;
+pub mod file_tree;
+pub mod language;
+pub mod line_ops;
+pub mod links;
+pub mod llm;
+pub mod minimap;
+pub mod session;
+pub mod sidebar;
+pub mod single_instance;
+pub mod storage;
+pub mod tab_color;
+pub mod text_format;
+pub mod theme;
+pub mod word_complete;
+pub mod workspace;
+
+/// Where the user home directory is, when the platform can tell us.
+pub(crate) fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}

@@ -52,6 +52,32 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Applies AI settings from the settings panel. The client carries the
+    /// endpoint, selected model, and timeouts, so rebuilding it is cheap and
+    /// opens no connection; only requests do that.
+    pub(super) fn update_ai_settings(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut crate::llm::AiSettings),
+    ) {
+        let before = self.settings.ai.clone();
+        change(&mut self.settings.ai);
+        self.save_settings();
+        if before.base_url != self.settings.ai.base_url
+            || before.chat_model != self.settings.ai.chat_model
+            || before.completion_model != self.settings.ai.completion_model
+            || before.connect_timeout_ms != self.settings.ai.connect_timeout_ms
+            || before.request_timeout_ms != self.settings.ai.request_timeout_ms
+        {
+            self.ai_client = crate::llm::Client::new(&self.settings.ai);
+        }
+        self.ai_completion_debounce_ms.store(
+            self.settings.ai.completion_debounce_ms.max(50),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        cx.notify();
+    }
+
     /// Changes theme or font settings, saves them, and restyles every window.
     pub(super) fn update_appearance(
         &mut self,

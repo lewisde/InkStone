@@ -47,6 +47,11 @@
 - Color swatches now default to off. With them on, every text change scheduled a scan of the whole document for color values, whether or not the file had any, so typing paid for a full scan per keystroke in files where no swatch would ever be drawn
 - Turning them on with Toggle Color Swatches, or the switch in Settings, rescans every open tab and keeps rescanning as you type, so starting off costs nothing. Settings you saved earlier are remembered, so this only changes fresh installs and configs that never mentioned swatches
 
+### 🤖 AI
+
+- Local AI: Slate now has an OpenAI-compatible client for local model servers (Ollama, llama.cpp, LM Studio, vLLM). The new AI page in Settings holds the endpoint, the chat model, the smaller completion model, and the timeouts, and the Test Connection button checks the server and lists the models it offers. Everything is off by default and lives under the `ai` key of `settings.json`, with defaults filling in missing keys
+- The client streams answers over SSE, accumulates text and tool-call fragments, falls back to the server's first advertised model, and cancels an in-flight request when the caller drops it. Plain HTTP only for now, so HTTPS endpoints are rejected with a clear message
+
 ### 🐛 Fixes
 
 - The minimap stays visible when word wrap is on instead of disappearing. With wrap on, its viewport box follows logical lines, since the editor doesn't expose wrapped rows
