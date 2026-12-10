@@ -257,6 +257,7 @@ mod imp {
     }
 
     /// Accepts requests on `handle` until the receiving side of `tx` goes away.
+    #[allow(clippy::boxed_local)]
     fn listen(
         mut handle: HANDLE,
         event: HANDLE,
