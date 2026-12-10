@@ -127,15 +127,15 @@ fn strip_code_fence(text: &str) -> &str {
     let mut lines = trimmed.lines();
     let _first = lines.next();
     let rest: Vec<&str> = lines.collect();
-    if let Some(last) = rest.last() {
-        if last.trim() == "```" {
-            return rest[..rest.len() - 1]
-                .join(
-                    "
+    if let Some(last) = rest.last()
+        && last.trim() == "```"
+    {
+        return rest[..rest.len() - 1]
+            .join(
+                "
 ",
-                )
-                .leak();
-        }
+            )
+            .leak();
     }
     trimmed
 }
@@ -344,7 +344,7 @@ lines: {start}-{end} of {total}
         let mut line = (*line).to_string();
         if line.len() > 500 {
             line.truncate(500);
-            line.push_str("…");
+            line.push('…');
         }
         out.push_str(&format!(
             "{:>5} | {}

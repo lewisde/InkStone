@@ -244,15 +244,17 @@ impl Workspace {
 
         cx.spawn_in(window, async move |this, cx| {
             let result = run_agent_turn(
-                client,
-                root,
-                show_hidden,
-                tool_mode,
-                history,
-                cancel.clone(),
                 this.clone(),
                 cx.clone(),
-                assistant_index,
+                AgentTurnRequest {
+                    client,
+                    root,
+                    show_hidden,
+                    mode: tool_mode,
+                    messages: history,
+                    cancel: cancel.clone(),
+                    assistant_index,
+                },
             )
             .await;
             _ = this.update_in(cx, |workspace, _window, cx| {
@@ -291,7 +293,7 @@ impl Workspace {
             .and_then(|p| p.parent().map(|p| p.to_path_buf()))
     }
 
-    fn build_agent_messages(&self, root: &PathBuf, mode: ToolMode) -> Vec<ChatMessage> {
+    fn build_agent_messages(&self, root: &std::path::Path, mode: ToolMode) -> Vec<ChatMessage> {
         let mut messages = vec![ChatMessage::system(agent::system_prompt(root, mode))];
         let mut count = 0usize;
         for item in &self.agent.items {
@@ -547,17 +549,30 @@ enum AgentRunError {
     Failed(String),
 }
 
-async fn run_agent_turn(
+struct AgentTurnRequest {
     client: crate::llm::Client,
     root: PathBuf,
     show_hidden: bool,
-    mut mode: ToolMode,
-    mut messages: Vec<ChatMessage>,
+    mode: ToolMode,
+    messages: Vec<ChatMessage>,
     cancel: Arc<AtomicBool>,
+    assistant_index: usize,
+}
+
+async fn run_agent_turn(
     this: WeakEntity<Workspace>,
     mut cx: gpui::AsyncWindowContext,
-    assistant_index: usize,
+    request: AgentTurnRequest,
 ) -> Result<ToolMode, AgentRunError> {
+    let AgentTurnRequest {
+        client,
+        root,
+        show_hidden,
+        mut mode,
+        mut messages,
+        cancel,
+        assistant_index,
+    } = request;
     let tools = agent::tool_definitions();
     let mut steps = 0usize;
 
@@ -596,7 +611,7 @@ async fn run_agent_turn(
                                     }
                                     text.push_str(&delta);
                                     // Coalesce notifications a bit.
-                                    if streamed < 64 || streamed % 48 == 0 {
+                                    if streamed < 64 || streamed.is_multiple_of(48) {
                                         cx.notify();
                                     }
                                 }
@@ -649,7 +664,6 @@ async fn run_agent_turn(
             let tool_calls = accumulated
                 .tool_calls
                 .iter()
-                .cloned()
                 .map(|c| crate::llm::ToolCall {
                     id: if c.id.is_empty() {
                         format!("call_{}", c.name)
@@ -721,58 +735,57 @@ async fn run_agent_turn(
         }
 
         // Prompted mode JSON tool-call fallback.
-        if mode == ToolMode::Prompted {
-            if let Some(call) = agent::parse_prompted_tool_call(&accumulated.text) {
-                _ = this.update(&mut cx, |workspace, cx| {
-                    if let Some(AgentItem::Assistant(text)) =
-                        workspace.agent.items.get_mut(assistant_index)
-                    {
-                        *text = "Using tool...".into();
-                    }
-                    cx.notify();
-                });
-                messages.push(ChatMessage::assistant(accumulated.text.clone()));
-                let name = call.name.clone();
-                let args = call.arguments.clone();
-                let root2 = root.clone();
-                let result = std::thread::spawn(move || {
-                    agent::execute_tool(&name, &args, &root2, show_hidden)
-                })
-                .join()
-                .unwrap_or_else(|_| agent::ToolResult {
-                    ok: false,
-                    name: "tool".into(),
-                    summary: "tool panicked".into(),
-                    content: "error: tool panicked".into(),
-                });
-                let summary = result.summary.clone();
-                let detail = if result.ok {
-                    String::new()
-                } else {
-                    result.content.clone()
-                };
-                let ok = result.ok;
-                let name2 = result.name.clone();
-                let content = result.content.clone();
-                _ = this.update(&mut cx, |workspace, cx| {
-                    workspace.agent.items.push(AgentItem::Tool {
-                        name: name2.clone(),
-                        summary,
-                        detail,
-                        ok,
+        if mode == ToolMode::Prompted
+            && let Some(call) = agent::parse_prompted_tool_call(&accumulated.text)
+        {
+            _ = this.update(&mut cx, |workspace, cx| {
+                if let Some(AgentItem::Assistant(text)) =
+                    workspace.agent.items.get_mut(assistant_index)
+                {
+                    *text = "Using tool...".into();
+                }
+                cx.notify();
+            });
+            messages.push(ChatMessage::assistant(accumulated.text.clone()));
+            let name = call.name.clone();
+            let args = call.arguments.clone();
+            let root2 = root.clone();
+            let result =
+                std::thread::spawn(move || agent::execute_tool(&name, &args, &root2, show_hidden))
+                    .join()
+                    .unwrap_or_else(|_| agent::ToolResult {
+                        ok: false,
+                        name: "tool".into(),
+                        summary: "tool panicked".into(),
+                        content: "error: tool panicked".into(),
                     });
-                    if let Some(AgentItem::Assistant(text)) =
-                        workspace.agent.items.get_mut(assistant_index)
-                    {
-                        text.clear();
-                    }
-                    cx.notify();
+            let summary = result.summary.clone();
+            let detail = if result.ok {
+                String::new()
+            } else {
+                result.content.clone()
+            };
+            let ok = result.ok;
+            let name2 = result.name.clone();
+            let content = result.content.clone();
+            _ = this.update(&mut cx, |workspace, cx| {
+                workspace.agent.items.push(AgentItem::Tool {
+                    name: name2.clone(),
+                    summary,
+                    detail,
+                    ok,
                 });
-                messages.push(ChatMessage::user(format!(
-                    "Tool result for {name2}:\n{content}\n\nNow answer the user's request using this result."
-                )));
-                continue;
-            }
+                if let Some(AgentItem::Assistant(text)) =
+                    workspace.agent.items.get_mut(assistant_index)
+                {
+                    text.clear();
+                }
+                cx.notify();
+            });
+            messages.push(ChatMessage::user(format!(
+                "Tool result for {name2}:\n{content}\n\nNow answer the user's request using this result."
+            )));
+            continue;
         }
 
         let final_text = accumulated.text.trim().to_string();
