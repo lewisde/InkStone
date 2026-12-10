@@ -82,7 +82,7 @@ struct CompositeCompleter {
 impl CompositeCompleter {
     fn read_workspace<R>(&self, cx: &App, f: impl FnOnce(&Workspace) -> R) -> Option<R> {
         let workspace = self.workspace.upgrade()?;
-        Some(f(&workspace.read(cx)))
+        Some(f(workspace.read(cx)))
     }
 
     fn ai_context(&self, cx: &App) -> Option<(llm::Client, AiSettings, String, Option<String>)> {
@@ -360,14 +360,14 @@ pub(super) fn sanitize_completion(raw: &str, prefix: &str, suffix: &str) -> Opti
         return None;
     }
 
-    if text.trim_start().starts_with("```") {
-        if let Some(first_newline) = text.find('\n') {
-            let rest = &text[first_newline + 1..];
-            if let Some(end) = rest.rfind("```") {
-                text = rest[..end].trim_end_matches('\n').to_string();
-            } else {
-                text = rest.to_string();
-            }
+    if text.trim_start().starts_with("```")
+        && let Some(first_newline) = text.find('\n')
+    {
+        let rest = &text[first_newline + 1..];
+        if let Some(end) = rest.rfind("```") {
+            text = rest[..end].trim_end_matches('\n').to_string();
+        } else {
+            text = rest.to_string();
         }
     }
 

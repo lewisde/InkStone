@@ -174,8 +174,15 @@ impl Client {
                 "The AI endpoint needs a host, such as localhost:11434.".into(),
             ));
         };
-        let loopback =
-            matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]") || host.starts_with("127.");
+        // `url` normalizes IPv4 hosts (127.1 becomes 127.0.0.1) and keeps the
+        // brackets on IPv6, so strip them before parsing. A hostname that
+        // merely starts with "127." — 127.evil.com, 127.0.0.1.evil.com —
+        // resolves somewhere else entirely, so only real loopback IPs count.
+        let host = host.trim_start_matches('[').trim_end_matches(']');
+        let loopback = host
+            .parse::<std::net::IpAddr>()
+            .map(|ip| ip.is_loopback())
+            .unwrap_or(host == "localhost");
         if !loopback {
             return Err(LlmError::Config(
                 "The AI endpoint must point to a local server (localhost/127.0.0.1/::1).".into(),
@@ -757,6 +764,37 @@ mod tests {
         };
         let error = Client::new(&settings).unwrap_err();
         assert!(error.to_string().contains("local HTTP"));
+
+        // Loopback means loopback: hosts that merely start with "127." are
+        // real domain names and must be rejected like any remote host.
+        for base_url in [
+            "http://10.0.0.5:11434/v1",
+            "http://127.evil.com/v1",
+            "http://127.0.0.1.evil.com/v1",
+        ] {
+            let settings = AiSettings {
+                base_url: base_url.into(),
+                ..AiSettings::default()
+            };
+            assert!(
+                matches!(Client::new(&settings), Err(LlmError::Config(_))),
+                "{base_url} should be rejected"
+            );
+        }
+        for base_url in [
+            "http://127.0.0.1:11434/v1",
+            "http://127.1:11434/v1",
+            "http://[::1]:11434/v1",
+        ] {
+            let settings = AiSettings {
+                base_url: base_url.into(),
+                ..AiSettings::default()
+            };
+            assert!(
+                Client::new(&settings).is_ok(),
+                "{base_url} should be accepted"
+            );
+        }
     }
 
     #[test]

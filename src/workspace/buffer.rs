@@ -1,5 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 
 use gpui_kit::component::input::{EditorState, InputEvent, TabSize};
 use gpui_kit::component::text::TextViewState;
@@ -108,6 +110,10 @@ pub struct BufferParams {
     pub default_indent_width: usize,
     pub show_whitespace: bool,
     pub word_wrap: bool,
+    /// Shared with the workspace so inline completions pick up debounce
+    /// changes. Passed in by the caller because reading the workspace entity
+    /// here would reenter it mid-update.
+    pub ai_completion_debounce_ms: Arc<AtomicU64>,
 }
 
 impl Buffer {
@@ -123,6 +129,7 @@ impl Buffer {
             default_indent_width,
             show_whitespace,
             word_wrap,
+            ai_completion_debounce_ms,
         } = params;
         let language = document.language().id;
         let detected = Indent::detect_with(&text, default_indent_width);
@@ -150,15 +157,7 @@ impl Buffer {
                 .show_whitespaces(show_whitespace)
                 .tab_size(tab_size(indent));
             links::enable(&mut state, id, workspace.clone());
-            completions::enable(
-                &mut state,
-                id,
-                workspace.clone(),
-                workspace
-                    .upgrade()
-                    .map(|ws| ws.read(cx).ai_completion_debounce_ms.clone())
-                    .unwrap_or_else(|| std::sync::Arc::new(std::sync::atomic::AtomicU64::new(300))),
-            );
+            completions::enable(&mut state, id, workspace.clone(), ai_completion_debounce_ms);
             state
         });
         if !text.is_empty() {

@@ -348,6 +348,7 @@ impl Workspace {
                 default_indent_width: self.settings.indent_width,
                 show_whitespace: self.show_whitespace,
                 word_wrap: self.settings.word_wrap,
+                ai_completion_debounce_ms: self.ai_completion_debounce_ms.clone(),
             },
             window,
             cx,
