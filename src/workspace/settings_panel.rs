@@ -19,7 +19,7 @@ use crate::theme::{DEFAULT_THEME_NAME, FontLists, ThemeCatalog};
 
 type FontSelect = Entity<SelectState<SearchableVec<SharedString>>>;
 
-const PANEL_WIDTH: f32 = 680.;
+const PANEL_WIDTH: f32 = 820.;
 const MIN_FONT_SIZE: f64 = 8.;
 const MAX_FONT_SIZE: f64 = 32.;
 

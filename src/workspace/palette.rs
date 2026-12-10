@@ -7,6 +7,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::agent_panel::{NewAgentChat, SendAgentPrompt, StopAgent, ToggleAgentPanel};
 use super::color_swatches::{EditColor, ToggleColorSwatches};
 use super::compare::CompareWithDisk;
 use super::editing::{
@@ -147,6 +148,23 @@ static GROUPS: &[(&str, &[PaletteCommand])] = &[
                 "cargo",
                 "make",
                 "npm",
+            ]),
+            toggle(
+                "Toggle Agent Panel",
+                || Box::new(ToggleAgentPanel),
+                |ws| ws.agent_panel_open,
+            )
+            .keywords(&["ai", "assistant", "chat", "llm"]),
+            command("New Agent Chat", || Box::new(NewAgentChat)).keywords(&[
+                "ai",
+                "assistant",
+                "clear",
+            ]),
+            command("Stop Agent", || Box::new(StopAgent)).keywords(&["ai", "cancel"]),
+            command("Send Agent Prompt", || Box::new(SendAgentPrompt)).keywords(&[
+                "ai",
+                "assistant",
+                "run",
             ]),
             toggle(
                 "Toggle Sidebar",

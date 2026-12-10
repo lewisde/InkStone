@@ -1,3 +1,4 @@
+mod agent_panel;
 mod buffer;
 mod chrome;
 mod color_swatches;
@@ -151,6 +152,7 @@ pub fn init(cx: &mut App) {
     find_bar::init(cx);
     palette::init(cx);
     preview::init(cx);
+    agent_panel::init(cx);
     minimap::init(cx);
     editing::init(cx);
     go_to_line::init(cx);
@@ -204,6 +206,9 @@ pub struct Workspace {
     sidebar_open: bool,
     /// The sidebar and editor split, kept here so its sizes outlive the panel.
     body_layout: Entity<ResizableState>,
+    agent_panel_open: bool,
+    agent_panel_layout: Entity<ResizableState>,
+    agent: agent_panel::AgentPanelState,
     font_pickers: Option<FontPickers>,
     find: FindBar,
     build_output: Option<BuildOutput>,
@@ -249,10 +254,22 @@ impl Workspace {
             .ok();
         let sidebar = cx.new(|cx| Sidebar::new(settings.show_hidden_files, cx));
         let body_layout = cx.new(|_| ResizableState::default());
+        let agent_panel_layout = cx.new(|_| ResizableState::default());
+        let agent = agent_panel::AgentPanelState::new(window, cx);
         let mut subscriptions = vec![
             cx.subscribe_in(&sidebar, window, Self::on_sidebar_event),
             cx.subscribe(&body_layout, Self::on_body_resized),
+            cx.subscribe(&agent_panel_layout, Self::on_agent_panel_resized),
         ];
+        subscriptions.push(cx.subscribe_in(
+            &agent.input,
+            window,
+            |this, _, event: &gpui_kit::component::input::InputEvent, window, cx| {
+                if let gpui_kit::component::input::InputEvent::PressEnter { .. } = event {
+                    this.send_agent_prompt(window, cx);
+                }
+            },
+        ));
         let (find, find_subscriptions) = FindBar::new(window, cx);
         subscriptions.extend(find_subscriptions);
         let go_to_line = go_to_line::new_input(window, cx);
@@ -286,6 +303,9 @@ impl Workspace {
             sidebar,
             sidebar_open: false,
             body_layout,
+            agent_panel_open: false,
+            agent_panel_layout,
+            agent,
             font_pickers: None,
             find,
             build_output: None,
@@ -1036,6 +1056,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::reveal_active))
             .on_action(cx.listener(Self::toggle_color_swatches))
             .on_action(cx.listener(Self::compare_with_disk))
+            .on_action(cx.listener(Self::toggle_agent_panel))
+            .on_action(cx.listener(Self::new_agent_chat))
+            .on_action(cx.listener(Self::stop_agent_action))
+            .on_action(cx.listener(Self::send_agent_prompt_action))
             .size_full()
             .bg(cx.theme().background)
             .child(self.render_title_bar(window, cx))

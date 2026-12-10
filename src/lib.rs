@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 
 pub mod activation;
+pub mod agent;
 pub mod assets;
 pub mod color_values;
 pub mod diff;

@@ -354,6 +354,18 @@ impl Workspace {
                         window.dispatch_action(Box::new(ToggleWhitespace), cx)
                     }),
             )
+            .right(
+                Button::new("toggle-agent-panel")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Bot)
+                    .selected(self.agent_panel_open)
+                    .accessibility_label("Agent Panel")
+                    .tooltip("Toggle Agent Panel")
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(super::agent_panel::ToggleAgentPanel), cx)
+                    }),
+            )
             .right(cursor)
             .right(self.render_indent_button(cx))
             .right(self.render_line_ending_button(cx))

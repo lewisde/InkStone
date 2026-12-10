@@ -110,6 +110,8 @@ pub struct AppState {
     pub tab_colors: BTreeMap<PathBuf, TabColor>,
     /// The sidebar's width from the last time it was dragged.
     pub sidebar_width: Option<f32>,
+    /// The agent panel width from the last time it was dragged.
+    pub agent_panel_width: Option<f32>,
 }
 
 impl AppState {

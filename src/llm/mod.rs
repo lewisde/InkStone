@@ -10,7 +10,7 @@
 // so the client stays compiled before they have callers.
 #![allow(dead_code)]
 
-mod stream;
+pub(crate) mod stream;
 mod types;
 
 pub use stream::{SseEvent, SseParser, StreamAccumulator};

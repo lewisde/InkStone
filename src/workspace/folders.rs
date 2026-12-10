@@ -100,6 +100,23 @@ impl Workspace {
         }
     }
 
+    /// Remembers the agent panel's width once a drag ends.
+    pub(super) fn on_agent_panel_resized(
+        &mut self,
+        layout: Entity<ResizableState>,
+        _: &ResizablePanelEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let widths = layout.read(cx).sizes();
+        let Some(width) = widths.last().map(|width| f32::from(*width)) else {
+            return;
+        };
+        if self.state.agent_panel_width != Some(width) {
+            self.state.agent_panel_width = Some(width);
+            self.save_state();
+        }
+    }
+
     pub(super) fn on_sidebar_event(
         &mut self,
         _: &Entity<Sidebar>,
@@ -117,23 +134,34 @@ impl Workspace {
         }
     }
 
-    /// The sidebar (when shown) and the editor column, side by side.
+    /// The sidebar (when shown), editor column, and agent panel side by side.
     pub(super) fn render_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let editor = self.render_editor_column(window, cx);
-        if !self.sidebar_open {
-            return editor;
+        let mut center = self.render_editor_column(window, cx);
+        if self.sidebar_open {
+            center = h_resizable("workspace-body")
+                .with_state(&self.body_layout)
+                .child(
+                    resizable_panel()
+                        .size(px(self.state.sidebar_width.unwrap_or(SIDEBAR_WIDTH)))
+                        .size_range(px(160.)..px(480.))
+                        .child(self.sidebar.clone()),
+                )
+                .child(center)
+                .into_any_element();
         }
-        // The layout state outlives the panel, so the width survives hiding the
-        // sidebar; the saved width only seeds the first render.
-        h_resizable("workspace-body")
-            .with_state(&self.body_layout)
+        if !self.agent_panel_open {
+            return center;
+        }
+        let agent_width = self.state.agent_panel_width.unwrap_or(420.0);
+        h_resizable("workspace-body-agent")
+            .with_state(&self.agent_panel_layout)
+            .child(center)
             .child(
                 resizable_panel()
-                    .size(px(self.state.sidebar_width.unwrap_or(SIDEBAR_WIDTH)))
-                    .size_range(px(160.)..px(480.))
-                    .child(self.sidebar.clone()),
+                    .size(px(agent_width))
+                    .size_range(px(320.)..px(900.))
+                    .child(self.render_agent_panel(cx)),
             )
-            .child(editor)
             .into_any_element()
     }
 }
