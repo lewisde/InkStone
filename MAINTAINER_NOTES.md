@@ -7,7 +7,7 @@ so the reasoning is here and not just the conclusion.
 
 ## ropey 2.0.0-beta.1: a pinned beta we inherit
 
-**TL;DR** — Slate builds against a pre-release rope library that it does not depend on
+**TL;DR** — InkStone builds against a pre-release rope library that it does not depend on
 directly. Two layers of the UI stack pin it by exact version. Leave it alone: it cannot
 move on its own, and nothing we write in `Cargo.toml` changes it.
 
@@ -17,7 +17,7 @@ move on its own, and nothing we write in `Cargo.toml` changes it.
 transitively:
 
 ```
-slate
+inkstone
 └── gpui-kit 0.7.1            Cargo.toml: gpui-kit = { version = "0.7.1", ... }
     └── gpui-component 0.7.1
         └── gpui-base 0.7.1
@@ -97,7 +97,7 @@ mechanical:
 3. Fix the seven files. Expect changes around `&Rope` versus owned, and around
    `text()` / `value()`.
 
-Do not try to override the pin from Slate's side. It will resolve, and then gpui-base will
+Do not try to override the pin from InkStone's side. It will resolve, and then gpui-base will
 be compiled against a rope whose feature set and line metric it did not ask for.
 
 ---

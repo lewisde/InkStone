@@ -1,4 +1,4 @@
-# Building Slate on Windows
+# Building InkStone on Windows
 
 ## Requirements
 
@@ -8,18 +8,18 @@
 ## Build and run
 
 ```bash
-git clone https://github.com/lewisde/slate.git
-cd slate
+git clone https://github.com/lewisde/InkStone.git
+cd inkstone
 cargo run --release
 ```
 
-The release binary is `target/release/slate.exe` on Windows. To open files straight away, pass them after `--`:
+The release binary is `target/release/inkstone.exe` on Windows. To open files straight away, pass them after `--`:
 
 ```bash
 cargo run --release -- path/to/file.md
 ```
 
-Run `slate.exe --help` to see the options and `slate.exe --version` for the version.
+Run `inkstone.exe --help` to see the options and `inkstone.exe --version` for the version.
 
 ## Notes
 

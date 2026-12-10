@@ -1,11 +1,11 @@
 {
   "$schema": "https://github.com/longbridge/gpui-kit/raw/refs/heads/main/.theme-schema.json",
-  "name": "Slate Blue",
+  "name": "InkStone Blue",
   "author": "Pink Pixel",
-  "url": "https://pinkpixel.dev",
+  "url": "https://github.com/lewisde/InkStone",
   "themes": [
     {
-      "name": "Slate Blue",
+      "name": "InkStone Blue",
       "mode": "dark",
       "radius": 6,
       "radius.lg": 8,

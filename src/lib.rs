@@ -1,4 +1,4 @@
-//! Slate's library surface.
+//! InkStone's library surface.
 //!
 //! The editor logic lives here so benchmarks and integration tests can reach
 //! the hot paths (color scans, session serialization, indent detection) without

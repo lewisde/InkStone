@@ -10,16 +10,16 @@ use std::ops::Range;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use gpui_kit::{HighlightStyle, Hsla, hsla};
-use slate::color_values;
-use slate::diff;
-use slate::file_index;
-use slate::file_search;
-use slate::line_ops;
-use slate::minimap;
-use slate::session::{Session, SessionTab};
-use slate::storage;
-use slate::text_format::{Indent, LineEnding, normalize};
-use slate::word_complete;
+use inkstone::color_values;
+use inkstone::diff;
+use inkstone::file_index;
+use inkstone::file_search;
+use inkstone::line_ops;
+use inkstone::minimap;
+use inkstone::session::{Session, SessionTab};
+use inkstone::storage;
+use inkstone::text_format::{Indent, LineEnding, normalize};
+use inkstone::word_complete;
 
 /// Rough size of the color-scan budget: past this a document gets no swatches.
 const SCAN_BUDGET: usize = 2 * 1024 * 1024;
@@ -301,7 +301,7 @@ fn bench_line_ops(c: &mut Criterion) {
 }
 
 fn bench_file_search(c: &mut Criterion) {
-    let dir = std::env::temp_dir().join("slate-bench-file-search");
+    let dir = std::env::temp_dir().join("inkstone-bench-file-search");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut files = Vec::new();

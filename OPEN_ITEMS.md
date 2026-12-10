@@ -73,7 +73,7 @@ failures listed below now pass.
   (`assertion failed: dialog_open(cx, handle)`), was **not** timing. The chord
   `secondary-shift-f` resolves to `cmd-shift-f` on macOS, and gpui-base's built-in
   `cmd-shift-f` -> `Replace` (registered in the `"Input"` context) outranked
-  slate's `"Workspace"`-context `FindInFiles` binding, so the action never ran.
+  inkstone's `"Workspace"`-context `FindInFiles` binding, so the action never ran.
   Fixed by binding the chord in the global (no-context) and `"Input"` contexts
   in `src/workspace/find_in_files.rs` `init`, so it outranks gpui-base's
   `Replace` binding; the test presses stay on `secondary-shift-f`
@@ -189,7 +189,7 @@ Three things make it a non-issue:
 `visible_line_byte_offsets` are `pub(super)` inside gpui-base, and
 `line_and_position_for_offset` is not public. `range_to_bounds` is the *only*
 public offset→pixels accessor on `EditorState`. There is no public way to reach the
-layout rows, so a binary search from Slate is not possible — it would need a
+layout rows, so a binary search from InkStone is not possible — it would need a
 gpui-base change or an upstream API.
 
 Recording a `line` index on `ColorLine` during `scan()` would not fix it either: the

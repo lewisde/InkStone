@@ -8,7 +8,7 @@ use gpui_kit::*;
 use super::{KEY_CONTEXT, Workspace};
 use crate::file_index;
 
-actions!(slate, [QuickOpen]);
+actions!(inkstone, [QuickOpen]);
 
 const DIALOG_WIDTH: f32 = 560.;
 /// Rows shown at once. Typing narrows the list, so more would just be noise.

@@ -1,12 +1,12 @@
 {
   "$schema": "https://github.com/longbridge/gpui-kit/raw/refs/heads/main/.theme-schema.json",
-  "name": "Slate",
+  "name": "InkStone",
   "author": "Pink Pixel",
-  "url": "https://pinkpixel.dev",
+  "url": "https://github.com/lewisde/InkStone",
   "themes": [
     {
       "is_default": true,
-      "name": "Slate Dark",
+      "name": "InkStone Dark",
       "mode": "dark",
       "radius": 6,
       "radius.lg": 8,

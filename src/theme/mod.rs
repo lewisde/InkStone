@@ -11,13 +11,13 @@ use crate::storage::Settings;
 pub use fonts::FontLists;
 pub use watcher::ThemeWatcher;
 
-pub const DEFAULT_THEME_NAME: &str = "Slate Dark";
+pub const DEFAULT_THEME_NAME: &str = "InkStone Dark";
 
-/// Slate's own themes plus Kit's theme set (from gpui-kit v0.7.1, Apache-2.0),
+/// InkStone's own themes plus Kit's theme set (from gpui-kit v0.7.1, Apache-2.0),
 /// embedded so every theme works with no files on disk.
 const BUNDLED: &[&str] = &[
-    include_str!("../../themes/slate.json"),
-    include_str!("../../themes/slate-blue.json"),
+    include_str!("../../themes/inkstone.json"),
+    include_str!("../../themes/inkstone-blue.json"),
     include_str!("../../themes/neon.json"),
     include_str!("../../themes/kit/adventure.json"),
     include_str!("../../themes/kit/alduin.json"),
@@ -55,9 +55,9 @@ struct Baseline {
     shadow: bool,
 }
 
-/// Every theme Slate knows about: the bundled set and the user's themes folder.
+/// Every theme InkStone knows about: the bundled set and the user's themes folder.
 ///
-/// Slate keeps this instead of using Kit's `ThemeRegistry::watch_dir`, because
+/// InkStone keeps this instead of using Kit's `ThemeRegistry::watch_dir`, because
 /// a registry reload drops any theme that isn't a file in the watched folder.
 pub struct ThemeCatalog {
     bundled: Vec<Rc<ThemeConfig>>,
@@ -112,11 +112,11 @@ pub fn init(custom_dir: PathBuf, cx: &mut App) {
         }
     }
     if let Err(err) = std::fs::create_dir_all(&custom_dir) {
-        eprintln!("slate: couldn't create {}: {err}", custom_dir.display());
+        eprintln!("inkstone: couldn't create {}: {err}", custom_dir.display());
     }
     let (custom, errors) = load_dir(&custom_dir);
     for error in errors {
-        eprintln!("slate: {error}");
+        eprintln!("inkstone: {error}");
     }
 
     let theme = Theme::global(cx);
@@ -146,7 +146,7 @@ pub fn reload_custom(cx: &mut App) -> Vec<String> {
     errors
 }
 
-/// Applies the theme and font settings. An unknown theme name falls back to Slate Dark.
+/// Applies the theme and font settings. An unknown theme name falls back to InkStone Dark.
 /// The editor font size zoom stays within.
 pub const MIN_EDITOR_FONT_SIZE: f32 = 6.;
 pub const MAX_EDITOR_FONT_SIZE: f32 = 48.;
@@ -159,7 +159,7 @@ pub fn apply(settings: &Settings, cx: &mut App) {
         .and_then(|name| catalog.find(name))
         .or_else(|| catalog.find(DEFAULT_THEME_NAME))
     else {
-        eprintln!("slate: bundled theme \"{DEFAULT_THEME_NAME}\" is missing");
+        eprintln!("inkstone: bundled theme \"{DEFAULT_THEME_NAME}\" is missing");
         return;
     };
     let base = catalog.baseline.clone();
@@ -236,7 +236,7 @@ mod tests {
         // directory and delete each other's files mid-test.
         static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "slate-themes-{}-{name}-{}",
+            "inkstone-themes-{}-{name}-{}",
             std::process::id(),
             CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
         ));
@@ -257,7 +257,7 @@ mod tests {
             );
         }
         assert!(names.iter().any(|name| name == DEFAULT_THEME_NAME));
-        assert!(names.iter().any(|name| name == "Slate Blue"));
+        assert!(names.iter().any(|name| name == "InkStone Blue"));
         assert!(names.iter().any(|name| name == "Neon"));
         assert!(names.iter().any(|name| name == "Catppuccin Mocha"));
         assert!(names.len() > 30);

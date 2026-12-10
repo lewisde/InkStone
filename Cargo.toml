@@ -1,11 +1,11 @@
 [package]
-name = "slate"
+name = "inkstone"
 version = "1.1.0"
 edition = "2024"
 description = "A fast, minimal text editor, built with GPUI Kit"
 license = "Apache-2.0"
 authors = ["Pink Pixel <admin@pinkpixel.dev>"]
-repository = "https://github.com/lewisde/slate"
+repository = "https://github.com/lewisde/InkStone"
 publish = false
 
 [dependencies]
@@ -63,5 +63,5 @@ criterion = "0.8.2"
 gpui-kit = { version = "0.7.1", features = ["test-support"] }
 
 [[bench]]
-name = "slate"
+name = "inkstone"
 harness = false

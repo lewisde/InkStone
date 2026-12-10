@@ -1,4 +1,4 @@
-# Building Slate on macOS
+# Building InkStone on macOS
 
 ## Requirements
 
@@ -8,18 +8,18 @@
 ## Build and run
 
 ```bash
-git clone https://github.com/lewisde/slate.git
-cd slate
+git clone https://github.com/lewisde/InkStone.git
+cd inkstone
 cargo run --release
 ```
 
-The release binary is `target/release/slate`. To open files straight away, pass them after `--`:
+The release binary is `target/release/inkstone`. To open files straight away, pass them after `--`:
 
 ```bash
 cargo run --release -- path/to/file.md
 ```
 
-Run `slate --help` to see the options and `slate --version` for the version.
+Run `inkstone --help` to see the options and `inkstone --version` for the version.
 
 ## Notes
 

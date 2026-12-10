@@ -68,7 +68,7 @@ jobs:
         run: cargo build --release
 
       - name: Test
-        run: cargo test --bin slate
+        run: cargo test --bin inkstone
 
       # Lint gate, deliberately NOT yet -D warnings: CI has never run clippy, so
       # any pre-existing warnings should surface here without turning the build
@@ -80,6 +80,6 @@ jobs:
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
-          name: slate-macos-${{ github.sha }}
-          path: target/release/slate
+          name: inkstone-macos-${{ github.sha }}
+          path: target/release/inkstone
           if-no-files-found: error

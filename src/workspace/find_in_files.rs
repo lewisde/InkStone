@@ -14,7 +14,7 @@ use super::buffer::BufferId;
 use crate::file_index;
 use crate::file_search::{self, Match};
 
-actions!(slate, [FindInFiles]);
+actions!(inkstone, [FindInFiles]);
 
 const DIALOG_WIDTH: f32 = 720.;
 /// More than this is a sign the query needs another word, not more scrolling.

@@ -95,7 +95,7 @@ impl SessionWriter {
                     continue;
                 }
                 if let Err(err) = storage::write_atomic(&path, &json) {
-                    eprintln!("slate: couldn't write {}: {err}", path.display());
+                    eprintln!("inkstone: couldn't write {}: {err}", path.display());
                 }
                 *last = latest.seq;
             }
@@ -123,7 +123,7 @@ impl SessionWriter {
         let seq = self.next_seq();
         let mut last = self.written.lock().unwrap();
         if let Err(err) = storage::write_atomic(path, json) {
-            eprintln!("slate: couldn't write {}: {err}", path.display());
+            eprintln!("inkstone: couldn't write {}: {err}", path.display());
         }
         *last = seq;
     }
@@ -131,7 +131,7 @@ impl SessionWriter {
 
 impl Workspace {
     /// Reopens the last session and starts keeping it up to date, if
-    /// `restore_session` is on. Only called when Slate starts without arguments.
+    /// `restore_session` is on. Only called when InkStone starts without arguments.
     pub fn restore_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings.restore_session {
             return;
@@ -322,7 +322,7 @@ impl Workspace {
             Some(writer) => writer.write_now(&path, &json),
             None => {
                 if let Err(err) = storage::write_atomic(&path, &json) {
-                    eprintln!("slate: couldn't write {}: {err}", path.display());
+                    eprintln!("inkstone: couldn't write {}: {err}", path.display());
                 }
             }
         }
@@ -380,7 +380,7 @@ impl Workspace {
             if let Err(err) = std::fs::remove_file(&path)
                 && err.kind() != std::io::ErrorKind::NotFound
             {
-                eprintln!("slate: couldn't remove {}: {err}", path.display());
+                eprintln!("inkstone: couldn't remove {}: {err}", path.display());
             }
         }
         cx.notify();

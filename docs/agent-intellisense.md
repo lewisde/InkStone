@@ -4,10 +4,10 @@ Status: design proposal, 2026-12-07. No implementation yet.
 
 ## 1. Purpose
 
-Slate should gain an AI layer that is useful in two distinct ways:
+InkStone should gain an AI layer that is useful in two distinct ways:
 
 1. **IntelliSense**: low-latency, inline code suggestions from a local model,
-   accepted the same way Slate's word completion is accepted today.
+   accepted the same way InkStone's word completion is accepted today.
 2. **An agent**: a chat-driven assistant that can inspect the project, propose
    file edits, and let the user review and accept or reject those edits.
 
@@ -38,7 +38,7 @@ only implementation at first is an OpenAI-compatible local endpoint.
 
 ### Non-goals for this design
 
-- Hosting, downloading, or managing models. Slate talks to a server the user
+- Hosting, downloading, or managing models. InkStone talks to a server the user
   already runs.
 - Cloud accounts, API-key UI, billing, or telemetry.
 - Semantic/embedding project search.
@@ -56,7 +56,7 @@ only implementation at first is an OpenAI-compatible local endpoint.
 |---|---|---|
 | LLM transport | `src/llm/` | Phase 0: OpenAI-compatible shared client, timeouts, `list_models`, non-streaming chat, SSE streaming, and drop-cancellation. `AiSettings` and Settings → AI are wired. |
 | Inline ghost text | `src/workspace/word_complete.rs` | Already installs a `CompletionProvider` and returns `InlineCompletionItem`s. Tab accepts; Escape dismisses. |
-| Completion popup | gpui-base `CompletionProvider::completions` | Available but unused by Slate. Supports LSP-shaped completion items. |
+| Completion popup | gpui-base `CompletionProvider::completions` | Available but unused by InkStone. Supports LSP-shaped completion items. |
 | Decorations | gpui-base `TextDecorationCollection`, `RangeDecorationCollection` | Track edits automatically. Suitable for agent-edit highlights. |
 | Diagnostics | gpui-base `DiagnosticSet` | Could show model-produced warnings/errors later. |
 | Hover / code actions | `HoverProvider`, `CodeActionProvider` | Could expose "explain this" / "fix with AI" later. |
@@ -93,7 +93,7 @@ only implementation at first is an OpenAI-compatible local endpoint.
    the editor buffer, not the file on disk. A proposal must record what it was
    based on and become stale if that base changes before acceptance.
 
-5. **Slate currently has no real language server process.**
+5. **InkStone currently has no real language server process.**
    `lsp-types` is used as a data vocabulary for editor features (links,
    completion, decorations). Any future real LSP integration and AI completion
    will need a provider multiplexer on top of Kit's single-provider fields.
@@ -153,7 +153,7 @@ it to `src/llm/mod.rs`. The rest of the code only depends on the `llm` facade.
 ### Runtime ownership
 
 - `Workspace` owns an `AiService` and an `AgentSession` (or a single
-  `AgentState` that contains both). Slate is one-window-per-process today, so
+  `AgentState` that contains both). InkStone is one-window-per-process today, so
   there is no need for a global AI singleton yet.
 - The inline-completion provider holds a `WeakEntity<Workspace>`, like
   `WordCompleter`, and reads the current AI settings and shared HTTP client from
@@ -465,7 +465,7 @@ These reuse the same provider infrastructure:
 
 ### 5.6 Real language servers later
 
-If Slate adds actual LSP servers, Kit's single-provider fields become the
+If InkStone adds actual LSP servers, Kit's single-provider fields become the
 bottleneck. Introduce an `LspHub` that implements `CompletionProvider`,
 `DefinitionProvider`, `HoverProvider`, and `CodeActionProvider`, and fans out to
 the language server, link provider, word completer, and AI provider. The AI

@@ -9,7 +9,7 @@ use super::Workspace;
 use super::buffer::BufferId;
 use crate::tab_color::TabColor;
 
-actions!(slate, [CopyPath, RevealInFileManager]);
+actions!(inkstone, [CopyPath, RevealInFileManager]);
 
 impl Workspace {
     /// The right-click menu for a tab: closing, plus its color. The menu is

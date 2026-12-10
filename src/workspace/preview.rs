@@ -6,7 +6,7 @@ use gpui_kit::*;
 use super::buffer::BufferId;
 use super::{KEY_CONTEXT, Workspace};
 
-actions!(slate, [TogglePreview]);
+actions!(inkstone, [TogglePreview]);
 
 pub(super) fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new(

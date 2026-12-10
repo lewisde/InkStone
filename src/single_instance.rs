@@ -1,5 +1,5 @@
-//! One Slate per user. The first launch listens on an IPC endpoint; later
-//! launches send it their file arguments and exit, so `slate notes.txt` opens
+//! One InkStone per user. The first launch listens on an IPC endpoint; later
+//! launches send it their file arguments and exit, so `inkstone notes.txt` opens
 //! a tab in the window that's already running.
 
 use std::io;
@@ -17,38 +17,38 @@ pub struct Request {
 
 /// What a launch should do after trying to claim the socket.
 pub enum Claim {
-    /// This is the only Slate. Requests from later launches arrive on the receiver.
+    /// This is the only InkStone. Requests from later launches arrive on the receiver.
     Primary(mpsc::UnboundedReceiver<Request>),
-    /// Another Slate took the paths. This process should exit.
+    /// Another InkStone took the paths. This process should exit.
     Forwarded,
 }
 
-/// The endpoint name for the per-user Slate instance.
+/// The endpoint name for the per-user InkStone instance.
 pub fn socket_path() -> PathBuf {
     #[cfg(unix)]
     {
         match std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) {
-            Some(dir) if dir.is_absolute() => dir.join("slate.sock"),
+            Some(dir) if dir.is_absolute() => dir.join("inkstone.sock"),
             _ => {
                 let user = std::env::var("USER")
                     .or_else(|_| std::env::var("USERNAME"))
                     .unwrap_or_else(|_| "user".into());
-                std::env::temp_dir().join(format!("slate-{user}.sock"))
+                std::env::temp_dir().join(format!("inkstone-{user}.sock"))
             }
         }
     }
     #[cfg(windows)]
     {
         let user = std::env::var("USERNAME").unwrap_or_else(|_| "user".into());
-        PathBuf::from(format!(r"\\.\pipe\slate-{user}"))
+        PathBuf::from(format!(r"\\.\pipe\inkstone-{user}"))
     }
     #[cfg(not(any(unix, windows)))]
     {
-        std::env::temp_dir().join("slate.sock")
+        std::env::temp_dir().join("inkstone.sock")
     }
 }
 
-/// Hands `request` to a running Slate, or becomes the one that listens.
+/// Hands `request` to a running InkStone, or becomes the one that listens.
 pub fn claim(socket: &Path, request: &Request) -> io::Result<Claim> {
     imp::claim(socket, request)
 }
@@ -122,7 +122,7 @@ mod imp {
             Ok(listener) => listener,
             Err(err) if err.kind() == io::ErrorKind::AddrInUse => match send(socket, request) {
                 Ok(()) => return Ok(Claim::Forwarded),
-                // Left over from a Slate that crashed or was killed.
+                // Left over from an InkStone that crashed or was killed.
                 Err(_) => {
                     std::fs::remove_file(socket)?;
                     UnixListener::bind(socket)?
@@ -133,7 +133,7 @@ mod imp {
 
         let (tx, rx) = mpsc::unbounded();
         std::thread::Builder::new()
-            .name("slate-single-instance".into())
+            .name("inkstone-single-instance".into())
             .spawn(move || {
                 for stream in listener.incoming().flatten() {
                     if let Ok(request) = receive(stream)
@@ -231,7 +231,7 @@ mod imp {
                 let raw_event = event as usize;
                 let socket = socket.to_path_buf();
                 let spawned = std::thread::Builder::new()
-                    .name("slate-single-instance".into())
+                    .name("inkstone-single-instance".into())
                     .spawn(move || {
                         listen(
                             raw_handle as HANDLE,
@@ -465,7 +465,7 @@ mod tests {
 
     fn socket(name: &str) -> PathBuf {
         PathBuf::from(format!(
-            r"\\.\pipe\slate-test-{}-{name}",
+            r"\\.\pipe\inkstone-test-{}-{name}",
             std::process::id()
         ))
     }
@@ -501,7 +501,7 @@ mod tests {
 
     fn socket(name: &str) -> PathBuf {
         let path =
-            std::env::temp_dir().join(format!("slate-si-{}-{name}.sock", std::process::id()));
+            std::env::temp_dir().join(format!("inkstone-si-{}-{name}.sock", std::process::id()));
         let _ = std::fs::remove_file(&path);
         path
     }

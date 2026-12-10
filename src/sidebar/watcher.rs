@@ -62,7 +62,7 @@ impl DirWatcher {
             Ok(()) => {
                 self.watched.insert(dir.clone());
             }
-            Err(err) => eprintln!("slate: not watching {}: {err}", dir.display()),
+            Err(err) => eprintln!("inkstone: not watching {}: {err}", dir.display()),
         }
     }
 

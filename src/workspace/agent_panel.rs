@@ -68,7 +68,7 @@ impl AgentPanelState {
 }
 
 actions!(
-    slate,
+    inkstone,
     [ToggleAgentPanel, NewAgentChat, StopAgent, SendAgentPrompt]
 );
 

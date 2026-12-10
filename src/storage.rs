@@ -39,7 +39,7 @@ pub struct Settings {
     pub ai: crate::llm::AiSettings,
     /// How the title bar shows commands: icon buttons or a text menu bar.
     pub menu_style: MenuStyle,
-    /// Theme name; `None` means Slate Dark.
+    /// Theme name; `None` means InkStone Dark.
     pub theme: Option<String>,
     /// Font overrides; `None` keeps the theme's (or Kit's) default.
     pub ui_font: Option<String>,
@@ -102,7 +102,7 @@ pub enum MenuStyle {
     #[default]
     Text,
 }
-/// Things Slate remembers between runs, saved under the platform's state directory.
+/// Things InkStone remembers between runs, saved under the platform's state directory.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppState {
@@ -191,7 +191,7 @@ impl Storage {
         self.config_dir.join("settings.json")
     }
 
-    /// Custom theme files, hot-reloaded while Slate runs.
+    /// Custom theme files, hot-reloaded while InkStone runs.
     pub fn themes_dir(&self) -> PathBuf {
         self.config_dir.join("themes")
     }
@@ -219,10 +219,10 @@ impl Storage {
 }
 
 /// The app's folder under a platform base directory. Falls back to a per-user
-/// temp folder when the platform exposes no base, so Slate never writes into
+/// temp folder when the platform exposes no base, so InkStone never writes into
 /// the current working directory.
 fn app_dir(base: Option<PathBuf>) -> PathBuf {
-    base.unwrap_or_else(std::env::temp_dir).join("slate")
+    base.unwrap_or_else(std::env::temp_dir).join("inkstone")
 }
 
 /// An environment variable that holds an absolute directory path.
@@ -266,12 +266,12 @@ fn home_dir() -> Option<PathBuf> {
 fn load_json<T: DeserializeOwned + Default>(path: &Path) -> T {
     match std::fs::read_to_string(path) {
         Ok(text) => serde_json::from_str(&text).unwrap_or_else(|err| {
-            eprintln!("slate: ignoring {}: {err}", path.display());
+            eprintln!("inkstone: ignoring {}: {err}", path.display());
             T::default()
         }),
         Err(err) if err.kind() == io::ErrorKind::NotFound => T::default(),
         Err(err) => {
-            eprintln!("slate: couldn't read {}: {err}", path.display());
+            eprintln!("inkstone: couldn't read {}: {err}", path.display());
             T::default()
         }
     }
@@ -324,7 +324,7 @@ mod tests {
         // other's files between the write and the read.
         static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "slate-storage-{}-{name}-{}",
+            "inkstone-storage-{}-{name}-{}",
             std::process::id(),
             CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
         ));
@@ -487,8 +487,8 @@ mod tests {
             "{:?}",
             storage.state_path()
         );
-        assert!(storage.settings_path().ends_with("slate/settings.json"));
-        assert!(storage.state_path().ends_with("slate/state.json"));
+        assert!(storage.settings_path().ends_with("inkstone/settings.json"));
+        assert!(storage.state_path().ends_with("inkstone/state.json"));
     }
 
     #[cfg(target_os = "windows")]
@@ -498,11 +498,14 @@ mod tests {
         if let Some(roaming) = env_dir("APPDATA") {
             assert_eq!(
                 storage.settings_path(),
-                roaming.join("slate").join("settings.json")
+                roaming.join("inkstone").join("settings.json")
             );
         }
         if let Some(local) = env_dir("LOCALAPPDATA") {
-            assert_eq!(storage.state_path(), local.join("slate").join("state.json"));
+            assert_eq!(
+                storage.state_path(),
+                local.join("inkstone").join("state.json")
+            );
         }
     }
 
@@ -514,7 +517,7 @@ mod tests {
             let base = home
                 .join("Library")
                 .join("Application Support")
-                .join("slate");
+                .join("inkstone");
             assert_eq!(storage.settings_path(), base.join("settings.json"));
             assert_eq!(storage.state_path(), base.join("state.json"));
         }
@@ -527,22 +530,25 @@ mod tests {
         if let Some(config) = env_dir("XDG_CONFIG_HOME") {
             assert_eq!(
                 storage.settings_path(),
-                config.join("slate").join("settings.json")
+                config.join("inkstone").join("settings.json")
             );
         } else if let Some(home) = home_dir() {
             assert_eq!(
                 storage.settings_path(),
-                home.join(".config").join("slate").join("settings.json")
+                home.join(".config").join("inkstone").join("settings.json")
             );
         }
         if let Some(state) = env_dir("XDG_STATE_HOME") {
-            assert_eq!(storage.state_path(), state.join("slate").join("state.json"));
+            assert_eq!(
+                storage.state_path(),
+                state.join("inkstone").join("state.json")
+            );
         } else if let Some(home) = home_dir() {
             assert_eq!(
                 storage.state_path(),
                 home.join(".local")
                     .join("state")
-                    .join("slate")
+                    .join("inkstone")
                     .join("state.json")
             );
         }

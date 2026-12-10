@@ -66,8 +66,10 @@ mod tests {
     use super::{Match, search};
 
     fn dir_with(name: &str, files: &[(&str, &[u8])]) -> std::path::PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("slate-file-search-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "inkstone-file-search-{name}-{}",
+            std::process::id()
+        ));
         _ = std::fs::remove_dir_all(&dir);
         for (file, bytes) in files {
             let path = dir.join(file);

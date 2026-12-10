@@ -218,6 +218,6 @@ impl Workspace {
 /// from background tasks could let an older write land after a newer one.
 fn write_now(path: &Path, json: &str) {
     if let Err(err) = storage::write_atomic(path, json) {
-        eprintln!("slate: couldn't write {}: {err}", path.display());
+        eprintln!("inkstone: couldn't write {}: {err}", path.display());
     }
 }

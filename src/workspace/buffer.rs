@@ -152,7 +152,7 @@ impl Buffer {
                 .line_number(true)
                 .folding(true)
                 .soft_wrap(word_wrap)
-                // Slate draws its own find bar (`find_bar.rs`), so Ctrl+F goes up to the workspace.
+                // InkStone draws its own find bar (`find_bar.rs`), so Ctrl+F goes up to the workspace.
                 .searchable(false)
                 .show_whitespaces(show_whitespace)
                 .tab_size(tab_size(indent));

@@ -16,7 +16,7 @@ use gpui_kit::*;
 use super::buffer::BufferId;
 use super::{FindNext, FindPrevious, KEY_CONTEXT, Workspace};
 
-actions!(slate, [ReplaceNext, ReplaceAll, ToggleCaseSensitive]);
+actions!(inkstone, [ReplaceNext, ReplaceAll, ToggleCaseSensitive]);
 
 const FIND_CONTEXT: &str = "FindBar";
 const QUERY_WIDTH: f32 = 340.;
@@ -38,7 +38,7 @@ pub(super) fn init(cx: &mut App) {
     ]);
 }
 
-/// Slate's find and replace bar. It draws its own fields and drives the
+/// InkStone's find and replace bar. It draws its own fields and drives the
 /// search engine built into each `EditorState`.
 pub(super) struct FindBar {
     pub open: bool,

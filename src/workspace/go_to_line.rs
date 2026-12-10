@@ -4,7 +4,7 @@ use gpui_kit::*;
 
 use super::{KEY_CONTEXT, Workspace};
 
-actions!(slate, [GoToLine]);
+actions!(inkstone, [GoToLine]);
 
 const DIALOG_WIDTH: f32 = 340.;
 

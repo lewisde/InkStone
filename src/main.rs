@@ -5,21 +5,21 @@ use futures::StreamExt as _;
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
-use slate::single_instance::{Claim, Request};
-use slate::storage::Storage;
-use slate::workspace::{
+use inkstone::single_instance::{Claim, Request};
+use inkstone::storage::Storage;
+use inkstone::workspace::{
     Build, CloseTab, DuplicateLine, FindInFiles, FindNext, FindPrevious, GoToLine, JoinLines,
     MoveLineDown, MoveLineUp, NewFile, NextTab, Open, OpenFolder, OpenSettings, PreviousTab,
     QuickOpen, Quit, ReopenClosedTab, Save, SaveAs, ToggleCommandPalette, ToggleComment,
     ToggleMinimap, TogglePreview, ToggleSidebar, ToggleWhitespace, ToggleWordWrap, Workspace,
 };
 
-const APP_ID: &str = "dev.pinkpixel.Slate";
+const APP_ID: &str = "dev.pinkpixel.InkStone";
 
 const HELP: &str = "\
-Slate — a fast, minimal text editor
+InkStone — a fast, minimal text editor
 
-Usage: slate [OPTION]... [FILE|DIR]...
+Usage: inkstone [OPTION]... [FILE|DIR]...
 
 Each file opens in a tab and a folder opens in the sidebar. With no
 arguments, the last session comes back.
@@ -69,37 +69,38 @@ fn main() {
             return;
         }
         Ok(Command::Version) => {
-            println!("slate {}", env!("CARGO_PKG_VERSION"));
+            println!("inkstone {}", env!("CARGO_PKG_VERSION"));
             return;
         }
         Err(arg) => {
             let arg = arg.to_string_lossy();
             eprintln!(
-                "slate: unknown option {arg:?}\n\
-                 Try 'slate --help' for more information, or 'slate -- {arg}' to open a file with that name."
+                "inkstone: unknown option {arg:?}\n\
+                 Try 'inkstone --help' for more information, or 'inkstone -- {arg}' to open a file with that name."
             );
             std::process::exit(2);
         }
     };
 
-    // Absolute, because a running Slate may get them and its folder isn't ours.
+    // Absolute, because a running InkStone may get them and its folder isn't ours.
     let file_args: Vec<PathBuf> = file_args
         .into_iter()
         .map(|path| std::path::absolute(&path).unwrap_or(path))
         .collect();
 
-    // A Slate that's already running opens the files (or just comes forward) instead.
+    // An InkStone that's already running opens the files (or just comes forward) instead.
     // The activation token from the launcher lets it come forward under Wayland.
     let request = Request {
         paths: file_args.clone(),
         token: activation_token(),
     };
     let mut incoming =
-        match slate::single_instance::claim(&slate::single_instance::socket_path(), &request) {
+        match inkstone::single_instance::claim(&inkstone::single_instance::socket_path(), &request)
+        {
             Ok(Claim::Forwarded) => return,
             Ok(Claim::Primary(incoming)) => Some(incoming),
             Err(err) => {
-                eprintln!("slate: can't share one window between launches: {err}");
+                eprintln!("inkstone: can't share one window between launches: {err}");
                 None
             }
         };
@@ -107,12 +108,12 @@ fn main() {
     let storage = Storage::from_env();
 
     application()
-        .with_assets(slate::assets::AppAssets)
+        .with_assets(inkstone::assets::AppAssets)
         .run(move |cx| {
             init(cx);
-            slate::theme::init(storage.themes_dir(), cx);
-            slate::sidebar::init(cx);
-            slate::workspace::init(cx);
+            inkstone::theme::init(storage.themes_dir(), cx);
+            inkstone::sidebar::init(cx);
+            inkstone::workspace::init(cx);
             cx.set_menus(build_menus());
 
             // Closing the last window ends the process, like any desktop editor.
@@ -145,7 +146,7 @@ fn main() {
                 }
             };
 
-            // `slate a.md b.rs` opens each file in a tab, and a folder opens in the
+            // `inkstone a.md b.rs` opens each file in a tab, and a folder opens in the
             // sidebar. A path that doesn't exist yet opens empty and is created on save.
             // With no arguments, the last session comes back instead.
             _ = window.update(cx, |_, window, cx| {
@@ -161,7 +162,7 @@ fn main() {
 
             if let Some(mut incoming) = incoming.take() {
                 cx.spawn(async move |cx| {
-                    let mut activator: Option<slate::activation::Activator> = None;
+                    let mut activator: Option<inkstone::activation::Activator> = None;
                     while let Some(Request { paths, token }) = incoming.next().await {
                         let opened = window.update(cx, |_, window, cx| {
                             workspace.update(cx, |workspace, cx| {
@@ -170,7 +171,7 @@ fn main() {
                                 }
                             });
                             if activator.is_none() {
-                                activator = slate::activation::Activator::new(window);
+                                activator = inkstone::activation::Activator::new(window);
                             }
                             match (token, &activator) {
                                 (Some(token), Some(activator)) => activator.activate(window, token),
@@ -289,15 +290,15 @@ fn window_error_message(err: &str) -> String {
     #[cfg(target_os = "linux")]
     {
         let mut message = format!(
-            "slate: couldn't open a window: {err}\n\n\
-             Slate draws with Vulkan, so this usually means no Vulkan driver is available.\n\
+            "inkstone: couldn't open a window: {err}\n\n\
+             InkStone draws with Vulkan, so this usually means no Vulkan driver is available.\n\
              Run `vulkaninfo --summary` to see what your system has, and install the driver\n\
              for your GPU (vulkan-radeon, vulkan-intel, or nvidia-utils on Arch)."
         );
         if let Some(filter) = std::env::var_os("VK_LOADER_DRIVERS_SELECT") {
             message.push_str(&format!(
                 "\n\nVK_LOADER_DRIVERS_SELECT is set to {:?}, which hides every Vulkan driver\n\
-                 that doesn't match it. Try running Slate with it unset.",
+                 that doesn't match it. Try running InkStone with it unset.",
                 filter.to_string_lossy()
             ));
         }
@@ -305,7 +306,7 @@ fn window_error_message(err: &str) -> String {
     }
     #[cfg(not(target_os = "linux"))]
     {
-        format!("slate: couldn't open a window: {err}")
+        format!("inkstone: couldn't open a window: {err}")
     }
 }
 

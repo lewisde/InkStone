@@ -1,6 +1,6 @@
-# Building Slate on Linux
+# Building InkStone on Linux
 
-Slate builds on Linux with Cargo. The CI (`.github/workflows/ci.yml`) installs the same system packages, so this list matches that workflow.
+InkStone builds on Linux with Cargo. The CI (`.github/workflows/ci.yml`) installs the same system packages, so this list matches that workflow.
 
 ## Requirements
 
@@ -34,18 +34,18 @@ sudo pacman -S --needed base-devel vulkan-icd-loader libxkbcommon libxkbcommon-x
 ## Build and run
 
 ```bash
-git clone https://github.com/lewisde/slate.git
-cd slate
+git clone https://github.com/lewisde/InkStone.git
+cd inkstone
 cargo run --release
 ```
 
-The release binary is `target/release/slate`. To open files straight away, pass them after `--`:
+The release binary is `target/release/inkstone`. To open files straight away, pass them after `--`:
 
 ```bash
 cargo run --release -- path/to/file.md
 ```
 
-Run `slate --help` to see the options and `slate --version` for the version.
+Run `inkstone --help` to see the options and `inkstone --version` for the version.
 
 ## Notes
 

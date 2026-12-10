@@ -71,7 +71,7 @@ mod imp {
             };
             self.activation.activate(token, &surface);
             if let Err(err) = self.connection.flush() {
-                eprintln!("slate: couldn't raise the window: {err}");
+                eprintln!("inkstone: couldn't raise the window: {err}");
             }
         }
     }

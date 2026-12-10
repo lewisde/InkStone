@@ -123,8 +123,8 @@ mod tests {
             Link::Path("./src/main.rs".into())
         );
         assert_eq!(
-            at("cfg in ~/.config/slate.", "config").unwrap().1,
-            Link::Path("~/.config/slate".into())
+            at("cfg in ~/.config/inkstone.", "config").unwrap().1,
+            Link::Path("~/.config/inkstone".into())
         );
         assert_eq!(at("just words here", "words"), None);
         assert_eq!(at("https:// alone", "https"), None);
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn resolves_relative_paths_against_each_base() {
-        let root = std::env::temp_dir().join(format!("slate-links-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("inkstone-links-{}", std::process::id()));
         std::fs::create_dir_all(root.join("one")).unwrap();
         std::fs::create_dir_all(root.join("two/sub")).unwrap();
         std::fs::write(root.join("two/sub/file.txt"), "").unwrap();

@@ -3,10 +3,10 @@ use std::borrow::Cow;
 use gpui_kit::assets::{Assets as ComponentAssets, icon_assets};
 use gpui_kit::{AssetSource, Result, SharedString};
 
-// Lucide icons Slate uses beyond Kit's default component set.
+// Lucide icons InkStone uses beyond Kit's default component set.
 icon_assets!(ExtraIcons, [FilePlus, Save, Pilcrow, ReplaceAll, TextWrap]);
 
-/// Kit's default icons plus Slate's extras.
+/// Kit's default icons plus InkStone's extras.
 pub struct AppAssets;
 
 impl AssetSource for AppAssets {

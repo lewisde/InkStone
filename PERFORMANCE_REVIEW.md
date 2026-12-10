@@ -1,4 +1,4 @@
-# Slate performance review: tab switching
+# InkStone performance review: tab switching
 
 Date: 2026-12-04
 
