@@ -17,7 +17,7 @@ actions!(sidebar, [OpenSelected]);
 
 pub fn init(cx: &mut App) {
     // Enter opens a selected file (or toggles a folder) in the file tree.
-    cx.bind_keys([KeyBinding::new("enter", OpenSelected, Some("Tree"))]);
+    cx.bind_keys([crate::kb("enter", OpenSelected, Some("Tree"), cx)]);
 }
 
 /// Events the workspace reacts to.

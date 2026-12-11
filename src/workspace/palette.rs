@@ -31,10 +31,11 @@ actions!(inkstone, [ToggleCommandPalette]);
 const PALETTE_WIDTH: f32 = 520.;
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
+    cx.bind_keys([crate::kb(
         "secondary-shift-p",
         ToggleCommandPalette,
         Some(KEY_CONTEXT),
+        cx,
     )]);
 }
 

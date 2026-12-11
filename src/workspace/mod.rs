@@ -127,27 +127,27 @@ pub fn init(cx: &mut App) {
     // chords resolve on macOS too; on other platforms the ctrl- chords
     // already exist there.
     cx.bind_keys([
-        KeyBinding::new("cmd-home", MoveToStart, Some("Input")),
-        KeyBinding::new("cmd-end", MoveToEnd, Some("Input")),
-        KeyBinding::new("cmd-shift-home", SelectToStart, Some("Input")),
-        KeyBinding::new("cmd-shift-end", SelectToEnd, Some("Input")),
+        crate::kb("cmd-home", MoveToStart, Some("Input"), cx),
+        crate::kb("cmd-end", MoveToEnd, Some("Input"), cx),
+        crate::kb("cmd-shift-home", SelectToStart, Some("Input"), cx),
+        crate::kb("cmd-shift-end", SelectToEnd, Some("Input"), cx),
     ]);
     cx.bind_keys([
-        KeyBinding::new("secondary-n", NewFile, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-o", Open, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-s", Save, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-shift-s", SaveAs, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-w", CloseTab, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-shift-t", ReopenClosedTab, Some(KEY_CONTEXT)),
-        KeyBinding::new("ctrl-tab", NextTab, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-pagedown", NextTab, Some(KEY_CONTEXT)),
-        KeyBinding::new("ctrl-shift-tab", PreviousTab, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-pageup", PreviousTab, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-q", Quit, Some(KEY_CONTEXT)),
-        KeyBinding::new("alt-z", ToggleWordWrap, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-b", Build, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-shift-o", OpenFolder, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-,", OpenSettings, Some(KEY_CONTEXT)),
+        crate::kb("secondary-n", NewFile, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-o", Open, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-s", Save, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-shift-s", SaveAs, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-w", CloseTab, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-shift-t", ReopenClosedTab, Some(KEY_CONTEXT), cx),
+        crate::kb("ctrl-tab", NextTab, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-pagedown", NextTab, Some(KEY_CONTEXT), cx),
+        crate::kb("ctrl-shift-tab", PreviousTab, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-pageup", PreviousTab, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-q", Quit, Some(KEY_CONTEXT), cx),
+        crate::kb("alt-z", ToggleWordWrap, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-b", Build, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-shift-o", OpenFolder, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-,", OpenSettings, Some(KEY_CONTEXT), cx),
     ]);
     find_bar::init(cx);
     palette::init(cx);

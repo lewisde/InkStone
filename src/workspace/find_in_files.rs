@@ -28,8 +28,8 @@ pub(super) fn init(cx: &mut App) {
     // Bind in both global and Input contexts so it wins over gpui_base's Replace
     // binding (cmd-shift-f -> Replace in Input context on macOS).
     cx.bind_keys([
-        KeyBinding::new("secondary-shift-f", FindInFiles, None),
-        KeyBinding::new("secondary-shift-f", FindInFiles, Some("Input")),
+        crate::kb("secondary-shift-f", FindInFiles, None, cx),
+        crate::kb("secondary-shift-f", FindInFiles, Some("Input"), cx),
     ]);
 }
 

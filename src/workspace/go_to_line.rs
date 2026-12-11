@@ -9,7 +9,7 @@ actions!(inkstone, [GoToLine]);
 const DIALOG_WIDTH: f32 = 340.;
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("secondary-g", GoToLine, Some(KEY_CONTEXT))]);
+    cx.bind_keys([crate::kb("secondary-g", GoToLine, Some(KEY_CONTEXT), cx)]);
 }
 
 /// The field shown in the Go to Line dialog. It lives on the workspace so

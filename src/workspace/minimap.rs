@@ -21,10 +21,11 @@ const REFRESH_DELAY: Duration = Duration::from_millis(300);
 const MAX_HIGHLIGHT_BYTES: usize = 2 * 1024 * 1024;
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
+    cx.bind_keys([crate::kb(
         "secondary-shift-m",
         ToggleMinimap,
         Some(KEY_CONTEXT),
+        cx,
     )]);
 }
 
@@ -253,7 +254,7 @@ impl Workspace {
         self.scroll_editor_to(top, cx);
     }
 
-    fn on_minimap_scroll(&mut self, event: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn on_minimap_scroll(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         let Some((_, line_height)) = self.minimap_viewport(cx) else {
             return;
         };
@@ -312,7 +313,7 @@ impl Workspace {
                     cx.notify();
                 }),
             )
-            .on_scroll_wheel(cx.listener(|this, event, _, cx| this.on_minimap_scroll(event, cx)))
+            .on_scroll(cx.listener(|this, event, _, cx| this.on_minimap_scroll(event, cx)))
             .child(
                 canvas(
                     move |bounds, _, _| bounds_cell.set(bounds),

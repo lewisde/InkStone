@@ -1,16 +1,16 @@
 [package]
 name = "inkstone"
-version = "1.1.0"
+version = "1.0.0"
 edition = "2024"
 description = "A fast, minimal text editor, built with GPUI Kit"
 license = "Apache-2.0"
-authors = ["Pink Pixel <admin@pinkpixel.dev>"]
+authors = ["David E. Lewis <lewisde@gmail.com>"]
 repository = "https://github.com/lewisde/InkStone"
 publish = false
 
 [dependencies]
 futures = "0.3"
-gpui-kit = { version = "0.7.1", features = [
+gpui-kit = { version = "0.8.0", features = [
     "tree-sitter-bash",
     "tree-sitter-c",
     "tree-sitter-cpp",
@@ -60,7 +60,7 @@ windows-sys = { version = "0.59", features = [
 
 [dev-dependencies]
 criterion = "0.8.2"
-gpui-kit = { version = "0.7.1", features = ["test-support"] }
+gpui-kit = { version = "0.8.0", features = ["test-support"] }
 
 [[bench]]
 name = "inkstone"

@@ -2,7 +2,7 @@ use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     AnyWindowHandle, AppContext as _, Entity, InputEvent as _, Modifiers, MouseMoveEvent,
-    ScrollDelta, ScrollWheelEvent, TestAppContext, point, px,
+    ScrollDelta, ScrollEvent, TestAppContext, point, px,
 };
 
 use super::Workspace;
@@ -62,7 +62,7 @@ fn scroll_editor(cx: &mut TestAppContext, handle: AnyWindowHandle, lines: f32, c
         );
         window.render_frame(cx);
         window.dispatch_event(
-            ScrollWheelEvent {
+            ScrollEvent {
                 position,
                 delta: ScrollDelta::Lines(point(0., lines)),
                 modifiers: Modifiers {

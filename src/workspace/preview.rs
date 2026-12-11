@@ -9,10 +9,11 @@ use super::{KEY_CONTEXT, Workspace};
 actions!(inkstone, [TogglePreview]);
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
+    cx.bind_keys([crate::kb(
         "secondary-shift-v",
         TogglePreview,
         Some(KEY_CONTEXT),
+        cx,
     )]);
 }
 

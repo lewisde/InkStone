@@ -73,10 +73,11 @@ actions!(
 );
 
 pub(super) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
+    cx.bind_keys([crate::kb(
         "secondary-shift-a",
         ToggleAgentPanel,
         Some(super::KEY_CONTEXT),
+        cx,
     )]);
 }
 

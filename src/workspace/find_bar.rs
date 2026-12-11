@@ -29,12 +29,12 @@ const TAB_SEARCH_DELAY: Duration = Duration::from_millis(50);
 
 pub(super) fn init(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("secondary-f", Search, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-h", Replace, Some(KEY_CONTEXT)),
-        KeyBinding::new("f3", FindNext, Some(KEY_CONTEXT)),
-        KeyBinding::new("shift-f3", FindPrevious, Some(KEY_CONTEXT)),
-        KeyBinding::new("alt-c", ToggleCaseSensitive, Some(FIND_CONTEXT)),
-        KeyBinding::new("secondary-alt-enter", ReplaceAll, Some(FIND_CONTEXT)),
+        crate::kb("secondary-f", Search, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-h", Replace, Some(KEY_CONTEXT), cx),
+        crate::kb("f3", FindNext, Some(KEY_CONTEXT), cx),
+        crate::kb("shift-f3", FindPrevious, Some(KEY_CONTEXT), cx),
+        crate::kb("alt-c", ToggleCaseSensitive, Some(FIND_CONTEXT), cx),
+        crate::kb("secondary-alt-enter", ReplaceAll, Some(FIND_CONTEXT), cx),
     ]);
 }
 

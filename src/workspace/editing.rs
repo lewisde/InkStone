@@ -34,15 +34,15 @@ const WHEEL_PIXELS_PER_LINE: f32 = 40.;
 
 pub(super) fn init(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("secondary-shift-d", DuplicateLine, Some(KEY_CONTEXT)),
-        KeyBinding::new("alt-up", MoveLineUp, Some(KEY_CONTEXT)),
-        KeyBinding::new("alt-down", MoveLineDown, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-/", ToggleComment, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-j", JoinLines, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-=", ZoomIn, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-+", ZoomIn, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary--", ZoomOut, Some(KEY_CONTEXT)),
-        KeyBinding::new("secondary-0", ResetZoom, Some(KEY_CONTEXT)),
+        crate::kb("secondary-shift-d", DuplicateLine, Some(KEY_CONTEXT), cx),
+        crate::kb("alt-up", MoveLineUp, Some(KEY_CONTEXT), cx),
+        crate::kb("alt-down", MoveLineDown, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-/", ToggleComment, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-j", JoinLines, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-=", ZoomIn, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-+", ZoomIn, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary--", ZoomOut, Some(KEY_CONTEXT), cx),
+        crate::kb("secondary-0", ResetZoom, Some(KEY_CONTEXT), cx),
     ]);
 }
 
@@ -185,7 +185,7 @@ impl Workspace {
 
     /// Ctrl+wheel changes the editor font size by the same steps as the
     /// keyboard, so a trackpad's many small deltas add up smoothly.
-    pub(super) fn zoom_with_wheel(&mut self, event: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    pub(super) fn zoom_with_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         let lines = match event.delta {
             ScrollDelta::Lines(delta) => delta.y,
             ScrollDelta::Pixels(delta) => f32::from(delta.y) / WHEEL_PIXELS_PER_LINE,
@@ -225,7 +225,7 @@ impl Workspace {
             move |_, hitbox, window, _| {
                 let this = this.clone();
                 let hitbox = hitbox.clone();
-                window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+                window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture
                         || !event.modifiers.control
                         || !hitbox.is_hovered(window)
