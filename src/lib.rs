@@ -31,7 +31,6 @@ pub mod theme;
 pub mod word_complete;
 pub mod workspace;
 
-
 /// Build a keybinding, resolving `secondary-` for the host platform.
 pub fn kb<A: gpui_kit::Action>(
     keystrokes: &str,
@@ -39,10 +38,17 @@ pub fn kb<A: gpui_kit::Action>(
     context: Option<&str>,
     cx: &gpui_kit::App,
 ) -> gpui_kit::KeyBinding {
-    let context_predicate = context
-        .map(|c| std::rc::Rc::new(gpui_kit::KeyBindingContextPredicate::parse(c).unwrap()));
-    gpui_kit::KeyBinding::load(keystrokes, Box::new(action), context_predicate, false, None, cx)
-        .unwrap()
+    let context_predicate =
+        context.map(|c| std::rc::Rc::new(gpui_kit::KeyBindingContextPredicate::parse(c).unwrap()));
+    gpui_kit::KeyBinding::load(
+        keystrokes,
+        Box::new(action),
+        context_predicate,
+        false,
+        None,
+        cx,
+    )
+    .unwrap()
 }
 /// Where the user home directory is, when the platform can tell us.
 pub(crate) fn home_dir() -> Option<PathBuf> {
