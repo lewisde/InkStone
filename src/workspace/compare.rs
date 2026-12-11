@@ -58,7 +58,7 @@ impl Workspace {
     }
 
     /// Shows a diff in a read-only tab, reusing the one from an earlier compare of the same file.
-    fn show_comparison(
+    pub(super) fn show_comparison(
         &mut self,
         title: String,
         text: String,

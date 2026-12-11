@@ -12,6 +12,22 @@ use super::Workspace;
 use crate::agent::{self, ToolMode};
 use crate::llm::{ChatMessage, LlmError};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ProposalStatus {
+    Pending,
+    Accepted,
+    Rejected,
+    Stale,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct ProposalState {
+    pub id: u64,
+    pub proposal: crate::agent::EditProposal,
+    pub status: ProposalStatus,
+    pub message: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub(super) enum AgentItem {
     User(String),
@@ -22,6 +38,7 @@ pub(super) enum AgentItem {
         detail: String,
         ok: bool,
     },
+    Proposal(ProposalState),
     Error(String),
     Status(String),
 }
@@ -40,6 +57,7 @@ pub(super) struct AgentPanelState {
     pub tool_mode: Option<ToolMode>,
     pub models: Vec<String>,
     pub models_loading: bool,
+    pub next_proposal_id: u64,
 }
 
 impl AgentPanelState {
@@ -56,13 +74,14 @@ impl AgentPanelState {
         Self {
             input,
             items: vec![AgentItem::Status(
-                "Agent is ready. Read-only tools: list_files, read_file, search_files.".into(),
+                "Agent is ready. Tools: list_files, read_file, search_files, propose_edit (edits require your approval).".into(),
             )],
             run_state: AgentRunState::Idle,
             cancel: None,
             tool_mode: None,
             models: Vec::new(),
             models_loading: false,
+            next_proposal_id: 1,
         }
     }
 }
@@ -82,6 +101,283 @@ pub(super) fn init(cx: &mut App) {
 }
 
 impl Workspace {
+    pub(super) fn accept_agent_proposal(
+        &mut self,
+        proposal_id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((idx, proposal)) =
+            self.agent
+                .items
+                .iter()
+                .enumerate()
+                .find_map(|(i, item)| match item {
+                    AgentItem::Proposal(p) if p.id == proposal_id => Some((i, p.proposal.clone())),
+                    _ => None,
+                })
+        else {
+            return;
+        };
+        let Some(root) = self.agent_root(cx) else {
+            self.set_proposal_status(
+                idx,
+                ProposalStatus::Stale,
+                Some("No workspace root.".into()),
+                cx,
+            );
+            return;
+        };
+        let path = match agent::resolve_existing(&root, &proposal.path) {
+            Ok(p) => p,
+            Err(e) => {
+                self.set_proposal_status(
+                    idx,
+                    ProposalStatus::Stale,
+                    Some(format!("Path error: {e}")),
+                    cx,
+                );
+                return;
+            }
+        };
+        let current = if let Some(buf) = self
+            .buffers
+            .iter()
+            .find(|b| b.document.path() == Some(path.as_path()))
+        {
+            buf.editor.read(cx).value().to_string()
+        } else {
+            match std::fs::read_to_string(&path) {
+                Ok(t) => crate::text_format::normalize(t),
+                Err(e) => {
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some(format!("Couldn't read file: {e}")),
+                        cx,
+                    );
+                    return;
+                }
+            }
+        };
+        if agent::hash_text(&current) != proposal.base_hash || current != proposal.base_text {
+            self.set_proposal_status(
+                idx,
+                ProposalStatus::Stale,
+                Some("File changed since proposal was created.".into()),
+                cx,
+            );
+            return;
+        }
+        if let Some(pos) = self
+            .buffers
+            .iter()
+            .position(|b| b.document.path() == Some(path.as_path()))
+        {
+            let editor = self.buffers[pos].editor.clone();
+            editor.update(cx, |state, cx| {
+                let len = state.value().len();
+                state.set_selected_range(0..len, cx);
+                state.replace(proposal.new_text.clone(), window, cx);
+            });
+            self.activate(pos, window, cx);
+            self.set_proposal_status(
+                idx,
+                ProposalStatus::Accepted,
+                Some("Applied to open buffer (unsaved).".into()),
+                cx,
+            );
+            return;
+        }
+        match crate::document::write_text(
+            &path,
+            &proposal.new_text,
+            crate::text_format::LineEnding::default(),
+        ) {
+            Ok(()) => self.set_proposal_status(
+                idx,
+                ProposalStatus::Accepted,
+                Some("Applied to file on disk.".into()),
+                cx,
+            ),
+            Err(e) => self.set_proposal_status(
+                idx,
+                ProposalStatus::Stale,
+                Some(format!("Write failed: {e}")),
+                cx,
+            ),
+        }
+    }
+
+    pub(super) fn reject_agent_proposal(&mut self, proposal_id: u64, cx: &mut Context<Self>) {
+        if let Some((idx, _)) = self
+            .agent
+            .items
+            .iter()
+            .enumerate()
+            .find_map(|(i, item)| match item {
+                AgentItem::Proposal(p)
+                    if p.id == proposal_id && p.status == ProposalStatus::Pending =>
+                {
+                    Some((i, ()))
+                }
+                _ => None,
+            })
+        {
+            self.set_proposal_status(
+                idx,
+                ProposalStatus::Rejected,
+                Some("Rejected by user.".into()),
+                cx,
+            );
+        }
+    }
+
+    pub(super) fn open_agent_proposal_diff(
+        &mut self,
+        proposal_id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(proposal) = self.agent.items.iter().find_map(|item| match item {
+            AgentItem::Proposal(p) if p.id == proposal_id => Some(p.proposal.clone()),
+            _ => None,
+        }) else {
+            return;
+        };
+        let name = std::path::Path::new(&proposal.path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(&proposal.path);
+        self.show_comparison(
+            format!("{name} (agent proposal)"),
+            proposal.diff,
+            window,
+            cx,
+        );
+    }
+
+    fn set_proposal_status(
+        &mut self,
+        index: usize,
+        status: ProposalStatus,
+        message: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(AgentItem::Proposal(p)) = self.agent.items.get_mut(index) {
+            p.status = status;
+            p.message = message;
+        }
+        cx.notify();
+    }
+
+    pub(super) fn build_proposal_from_args(
+        &mut self,
+        args_json: &str,
+        root: &std::path::Path,
+        cx: &App,
+    ) -> agent::ToolResult {
+        let args: serde_json::Value =
+            serde_json::from_str(args_json).unwrap_or(serde_json::Value::Null);
+        let (rel, summary, edits) = match agent::parse_proposal_args(&args) {
+            Ok(v) => v,
+            Err(e) => {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "propose_edit".into(),
+                    summary: format!("propose_edit: {e}"),
+                    content: format!("error: {e}"),
+                    proposal: None,
+                };
+            }
+        };
+        let path = match agent::resolve_existing(root, &rel) {
+            Ok(p) => p,
+            Err(e) => {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "propose_edit".into(),
+                    summary: format!("propose_edit {rel}: {e}"),
+                    content: format!("error: {e}"),
+                    proposal: None,
+                };
+            }
+        };
+        if path.is_dir() {
+            return agent::ToolResult {
+                ok: false,
+                name: "propose_edit".into(),
+                summary: format!("propose_edit {rel}: is a directory"),
+                content: "error: is a directory".into(),
+                proposal: None,
+            };
+        }
+        let (base_text, source_note) = if let Some(buf) = self
+            .buffers
+            .iter()
+            .find(|b| b.document.path() == Some(path.as_path()))
+        {
+            (buf.editor.read(cx).value().to_string(), "open buffer")
+        } else {
+            let bytes = match std::fs::read(&path) {
+                Ok(b) => b,
+                Err(e) => {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "propose_edit".into(),
+                        summary: format!("propose_edit {rel}: {e}"),
+                        content: format!("error: {e}"),
+                        proposal: None,
+                    };
+                }
+            };
+            if bytes.contains(&0) {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "propose_edit".into(),
+                    summary: format!("propose_edit {rel}: binary file"),
+                    content: "error: binary file".into(),
+                    proposal: None,
+                };
+            }
+            let text = match String::from_utf8(bytes) {
+                Ok(t) => t,
+                Err(_) => {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "propose_edit".into(),
+                        summary: format!("propose_edit {rel}: not UTF-8"),
+                        content: "error: not UTF-8".into(),
+                        proposal: None,
+                    };
+                }
+            };
+            (crate::text_format::normalize(text), "disk")
+        };
+        match agent::build_edit_proposal(&rel, &summary, &edits, &base_text) {
+            Ok(proposal) => {
+                let content = format!(
+                    "PROPOSAL (not applied): {rel}\nsource: {source_note}\nsummary: {summary}\nstatus: pending user review\n\n{}\n\nTell the user to Accept or Reject this proposal in the Agent panel.",
+                    proposal.diff
+                );
+                agent::ToolResult {
+                    ok: true,
+                    name: "propose_edit".into(),
+                    summary: format!("proposed edit to {rel}"),
+                    content,
+                    proposal: Some(proposal),
+                }
+            }
+            Err(e) => agent::ToolResult {
+                ok: false,
+                name: "propose_edit".into(),
+                summary: format!("propose_edit {rel}: {e}"),
+                content: format!("error: {e}"),
+                proposal: None,
+            },
+        }
+    }
+
     pub(super) fn toggle_agent_panel(
         &mut self,
         _: &ToggleAgentPanel,
@@ -323,7 +619,6 @@ impl Workspace {
     }
 
     pub(super) fn render_agent_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
         let running = self.agent.run_state == AgentRunState::Running;
         let items = self.agent.items.clone();
         let input = self.agent.input.clone();
@@ -336,12 +631,19 @@ impl Workspace {
             .unwrap_or_else(|| "Server default".to_string());
         let models = self.agent.models.clone();
         let models_loading = self.agent.models_loading;
+        let rendered: Vec<AnyElement> = items
+            .into_iter()
+            .enumerate()
+            .map(|(i, item)| render_agent_item(i, item, cx))
+            .collect();
+        let theme = cx.theme();
+        let border = theme.border;
 
         v_flex()
             .size_full()
             .bg(theme.background)
             .border_l_1()
-            .border_color(theme.border)
+            .border_color(border)
             .child(
                 h_flex()
                     .w_full()
@@ -350,7 +652,7 @@ impl Workspace {
                     .gap_2()
                     .items_center()
                     .border_b_1()
-                    .border_color(theme.border)
+                    .border_color(border)
                     .child(
                         div()
                             .flex_1()
@@ -450,14 +752,7 @@ impl Workspace {
                     .overflow_y_scroll()
                     .px_3()
                     .py_2()
-                    .child(
-                        v_flex().gap_2().children(
-                            items
-                                .into_iter()
-                                .enumerate()
-                                .map(|(i, item)| render_agent_item(i, item, cx)),
-                        ),
-                    ),
+                    .child(v_flex().gap_2().children(rendered)),
             )
             .child(
                 h_flex()
@@ -466,7 +761,7 @@ impl Workspace {
                     .py_2()
                     .gap_2()
                     .border_t_1()
-                    .border_color(theme.border)
+                    .border_color(border)
                     .child(
                         div()
                             .flex_1()
@@ -491,57 +786,161 @@ impl Workspace {
     }
 }
 
-fn render_agent_item(index: usize, item: AgentItem, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    let (label, body, color) = match item {
-        AgentItem::User(text) => ("You".to_string(), text, theme.foreground),
-        AgentItem::Assistant(text) => (
-            "Agent".to_string(),
-            if text.is_empty() { "…".into() } else { text },
-            theme.foreground,
-        ),
-        AgentItem::Tool {
-            name,
-            summary,
-            detail,
-            ok,
-        } => (
-            format!("tool: {name}"),
-            if detail.is_empty() {
-                summary
-            } else {
-                format!("{summary}\n{detail}")
-            },
-            if ok {
-                theme.muted_foreground
-            } else {
-                theme.danger
-            },
-        ),
-        AgentItem::Error(text) => ("Error".to_string(), text, theme.danger),
-        AgentItem::Status(text) => ("Status".to_string(), text, theme.muted_foreground),
-    };
-    v_flex()
-        .id(("agent-item", index))
-        .w_full()
-        .gap_1()
-        .p_2()
-        .rounded(px(6.))
-        .bg(theme.muted.opacity(0.25))
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(label),
-        )
-        .child(
-            div()
-                .text_sm()
-                .text_color(color)
-                .whitespace_normal()
-                .child(body),
-        )
-        .into_any_element()
+fn render_agent_item(index: usize, item: AgentItem, cx: &mut Context<Workspace>) -> AnyElement {
+    let theme = cx.theme().clone();
+    match item {
+        AgentItem::Proposal(p) => {
+            let status_label = match p.status {
+                ProposalStatus::Pending => "Pending (review required)",
+                ProposalStatus::Accepted => "Accepted",
+                ProposalStatus::Rejected => "Rejected",
+                ProposalStatus::Stale => "Stale (not applied)",
+            };
+            let color = match p.status {
+                ProposalStatus::Pending => theme.warning,
+                ProposalStatus::Accepted => theme.success,
+                ProposalStatus::Rejected => theme.muted_foreground,
+                ProposalStatus::Stale => theme.danger,
+            };
+            let id = p.id;
+            let diff = p.proposal.diff.clone();
+            let body = format!(
+                "{}\n{}{}",
+                p.proposal.path,
+                p.proposal.summary,
+                p.message
+                    .as_ref()
+                    .map(|m| format!("\n{m}"))
+                    .unwrap_or_default()
+            );
+            let mut card = v_flex()
+                .id(("agent-proposal", index))
+                .w_full()
+                .gap_2()
+                .p_2()
+                .rounded(px(6.))
+                .bg(theme.muted.opacity(0.25))
+                .border_1()
+                .border_color(color.opacity(0.35))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(color)
+                        .child(format!("Proposal: {status_label}")),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.foreground)
+                        .whitespace_normal()
+                        .child(body),
+                )
+                .child(
+                    div()
+                        .id(("agent-proposal-diff", index))
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .max_h(px(180.))
+                        .overflow_hidden()
+                        .whitespace_normal()
+                        .child(diff),
+                );
+            if p.status == ProposalStatus::Pending {
+                let view = cx.entity();
+                let view_reject = view.clone();
+                let view_open = view.clone();
+                card = card.child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new(("agent-accept", index))
+                                .primary()
+                                .xsmall()
+                                .label("Accept")
+                                .on_click(move |_, window, cx| {
+                                    view.update(cx, |this, cx| {
+                                        this.accept_agent_proposal(id, window, cx)
+                                    });
+                                }),
+                        )
+                        .child(
+                            Button::new(("agent-reject", index))
+                                .ghost()
+                                .xsmall()
+                                .label("Reject")
+                                .on_click(move |_, _window, cx| {
+                                    view_reject
+                                        .update(cx, |this, cx| this.reject_agent_proposal(id, cx));
+                                }),
+                        )
+                        .child(
+                            Button::new(("agent-open-diff", index))
+                                .ghost()
+                                .xsmall()
+                                .label("Open Diff")
+                                .on_click(move |_, window, cx| {
+                                    view_open.update(cx, |this, cx| {
+                                        this.open_agent_proposal_diff(id, window, cx)
+                                    });
+                                }),
+                        ),
+                );
+            }
+            card.into_any_element()
+        }
+        other => {
+            let (label, body, color) = match other {
+                AgentItem::User(text) => ("You".to_string(), text, theme.foreground),
+                AgentItem::Assistant(text) => (
+                    "Agent".to_string(),
+                    if text.is_empty() { "…".into() } else { text },
+                    theme.foreground,
+                ),
+                AgentItem::Tool {
+                    name,
+                    summary,
+                    detail,
+                    ok,
+                } => (
+                    format!("tool: {name}"),
+                    if detail.is_empty() {
+                        summary
+                    } else {
+                        format!("{summary}\n{detail}")
+                    },
+                    if ok {
+                        theme.muted_foreground
+                    } else {
+                        theme.danger
+                    },
+                ),
+                AgentItem::Error(text) => ("Error".to_string(), text, theme.danger),
+                AgentItem::Status(text) => ("Status".to_string(), text, theme.muted_foreground),
+                AgentItem::Proposal(_) => unreachable!(),
+            };
+            v_flex()
+                .id(("agent-item", index))
+                .w_full()
+                .gap_1()
+                .p_2()
+                .rounded(px(6.))
+                .bg(theme.muted.opacity(0.25))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(color)
+                        .whitespace_normal()
+                        .child(body),
+                )
+                .into_any_element()
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -687,17 +1086,58 @@ async fn run_agent_turn(
                 }
                 let name = call.name.clone();
                 let args = call.arguments.clone();
-                let root2 = root.clone();
-                let result = std::thread::spawn(move || {
-                    agent::execute_tool(&name, &args, &root2, show_hidden)
-                })
-                .join()
-                .unwrap_or_else(|_| agent::ToolResult {
-                    ok: false,
-                    name: "tool".into(),
-                    summary: "tool panicked".into(),
-                    content: "error: tool panicked".into(),
-                });
+                let tool_call_id = if call.id.is_empty() {
+                    format!("call_{}", call.name)
+                } else {
+                    call.id.clone()
+                };
+                let (result, proposal_state) = if name == "propose_edit" {
+                    let root2 = root.clone();
+                    let args2 = args.clone();
+                    let result = this
+                        .update(&mut cx, |workspace, cx| {
+                            workspace.build_proposal_from_args(&args2, &root2, cx)
+                        })
+                        .unwrap_or_else(|_| agent::ToolResult {
+                            ok: false,
+                            name: "propose_edit".into(),
+                            summary: "workspace unavailable".into(),
+                            content: "error: workspace unavailable".into(),
+                            proposal: None,
+                        });
+                    let made = result.proposal.clone().map(|proposal| {
+                        let id = this
+                            .update(&mut cx, |workspace, _cx| {
+                                let id = workspace.agent.next_proposal_id;
+                                workspace.agent.next_proposal_id += 1;
+                                id
+                            })
+                            .unwrap_or(0);
+                        ProposalState {
+                            id,
+                            proposal,
+                            status: ProposalStatus::Pending,
+                            message: None,
+                        }
+                    });
+                    (result, made)
+                } else {
+                    let root2 = root.clone();
+                    let name2 = name.clone();
+                    let args2 = args.clone();
+                    let result = std::thread::spawn(move || {
+                        agent::execute_tool(&name2, &args2, &root2, show_hidden)
+                    })
+                    .join()
+                    .unwrap_or_else(|_| agent::ToolResult {
+                        ok: false,
+                        name: "tool".into(),
+                        summary: "tool panicked".into(),
+                        content: "error: tool panicked".into(),
+                        proposal: None,
+                    });
+                    (result, None)
+                };
 
                 let summary = result.summary.clone();
                 let detail = if result.ok {
@@ -715,13 +1155,12 @@ async fn run_agent_turn(
                         detail,
                         ok,
                     });
+                    if let Some(proposal) = proposal_state.clone() {
+                        workspace.agent.items.push(AgentItem::Proposal(proposal));
+                    }
                     cx.notify();
                 });
-                messages.push(ChatMessage {
-                    role: "tool".into(),
-                    content: Some(content),
-                    tool_calls: None,
-                });
+                messages.push(ChatMessage::tool_result(tool_call_id, content));
                 if messages.len() > 24 {
                     let keep_system = messages.first().cloned();
                     let tail = messages.split_off(messages.len().saturating_sub(16));
@@ -750,16 +1189,53 @@ async fn run_agent_turn(
             messages.push(ChatMessage::assistant(accumulated.text.clone()));
             let name = call.name.clone();
             let args = call.arguments.clone();
-            let root2 = root.clone();
-            let result =
-                std::thread::spawn(move || agent::execute_tool(&name, &args, &root2, show_hidden))
-                    .join()
+            let (result, proposal_state) = if name == "propose_edit" {
+                let root2 = root.clone();
+                let args2 = args.clone();
+                let result = this
+                    .update(&mut cx, |workspace, cx| {
+                        workspace.build_proposal_from_args(&args2, &root2, cx)
+                    })
                     .unwrap_or_else(|_| agent::ToolResult {
                         ok: false,
-                        name: "tool".into(),
-                        summary: "tool panicked".into(),
-                        content: "error: tool panicked".into(),
+                        name: "propose_edit".into(),
+                        summary: "workspace unavailable".into(),
+                        content: "error: workspace unavailable".into(),
+                        proposal: None,
                     });
+                let made = result.proposal.clone().map(|proposal| {
+                    let id = this
+                        .update(&mut cx, |workspace, _cx| {
+                            let id = workspace.agent.next_proposal_id;
+                            workspace.agent.next_proposal_id += 1;
+                            id
+                        })
+                        .unwrap_or(0);
+                    ProposalState {
+                        id,
+                        proposal,
+                        status: ProposalStatus::Pending,
+                        message: None,
+                    }
+                });
+                (result, made)
+            } else {
+                let root2 = root.clone();
+                let name2 = name.clone();
+                let args2 = args.clone();
+                let result = std::thread::spawn(move || {
+                    agent::execute_tool(&name2, &args2, &root2, show_hidden)
+                })
+                .join()
+                .unwrap_or_else(|_| agent::ToolResult {
+                    ok: false,
+                    name: "tool".into(),
+                    summary: "tool panicked".into(),
+                    content: "error: tool panicked".into(),
+                    proposal: None,
+                });
+                (result, None)
+            };
             let summary = result.summary.clone();
             let detail = if result.ok {
                 String::new()
@@ -776,6 +1252,9 @@ async fn run_agent_turn(
                     detail,
                     ok,
                 });
+                if let Some(proposal) = proposal_state.clone() {
+                    workspace.agent.items.push(AgentItem::Proposal(proposal));
+                }
                 if let Some(AgentItem::Assistant(text)) =
                     workspace.agent.items.get_mut(assistant_index)
                 {

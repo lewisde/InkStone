@@ -10,6 +10,9 @@ pub struct ChatMessage {
     pub content: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<ToolCall>>,
+    /// Required when role is "tool".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_call_id: Option<String>,
 }
 
 impl ChatMessage {
@@ -25,11 +28,21 @@ impl ChatMessage {
         Self::text("assistant", content)
     }
 
+    pub fn tool_result(tool_call_id: impl Into<String>, content: impl Into<String>) -> Self {
+        Self {
+            role: "tool".into(),
+            content: Some(content.into()),
+            tool_calls: None,
+            tool_call_id: Some(tool_call_id.into()),
+        }
+    }
+
     fn text(role: &str, content: impl Into<String>) -> Self {
         Self {
             role: role.into(),
             content: Some(content.into()),
             tool_calls: None,
+            tool_call_id: None,
         }
     }
 }
