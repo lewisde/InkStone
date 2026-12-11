@@ -128,84 +128,290 @@ impl Workspace {
             );
             return;
         };
-        let path = match agent::resolve_existing(&root, &proposal.path) {
-            Ok(p) => p,
-            Err(e) => {
-                self.set_proposal_status(
-                    idx,
-                    ProposalStatus::Stale,
-                    Some(format!("Path error: {e}")),
-                    cx,
-                );
-                return;
-            }
-        };
-        let current = if let Some(buf) = self
-            .buffers
-            .iter()
-            .find(|b| b.document.path() == Some(path.as_path()))
-        {
-            buf.editor.read(cx).value().to_string()
-        } else {
-            match std::fs::read_to_string(&path) {
-                Ok(t) => crate::text_format::normalize(t),
-                Err(e) => {
+
+        match proposal.kind {
+            agent::ProposalKind::Edit => {
+                let path = match agent::resolve_existing(&root, &proposal.path) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.set_proposal_status(
+                            idx,
+                            ProposalStatus::Stale,
+                            Some(format!("Path error: {e}")),
+                            cx,
+                        );
+                        return;
+                    }
+                };
+                let current = if let Some(buf) = self
+                    .buffers
+                    .iter()
+                    .find(|b| b.document.path() == Some(path.as_path()))
+                {
+                    buf.editor.read(cx).value().to_string()
+                } else {
+                    match std::fs::read_to_string(&path) {
+                        Ok(t) => crate::text_format::normalize(t),
+                        Err(e) => {
+                            self.set_proposal_status(
+                                idx,
+                                ProposalStatus::Stale,
+                                Some(format!("Couldn't read file: {e}")),
+                                cx,
+                            );
+                            return;
+                        }
+                    }
+                };
+                if agent::hash_text(&current) != proposal.base_hash || current != proposal.base_text
+                {
                     self.set_proposal_status(
                         idx,
                         ProposalStatus::Stale,
-                        Some(format!("Couldn't read file: {e}")),
+                        Some("File changed since proposal was created.".into()),
                         cx,
                     );
                     return;
                 }
+                if let Some(pos) = self
+                    .buffers
+                    .iter()
+                    .position(|b| b.document.path() == Some(path.as_path()))
+                {
+                    let editor = self.buffers[pos].editor.clone();
+                    editor.update(cx, |state, cx| {
+                        let len = state.value().len();
+                        state.set_selected_range(0..len, cx);
+                        state.replace(proposal.new_text.clone(), window, cx);
+                    });
+                    self.activate(pos, window, cx);
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Accepted,
+                        Some("Applied to open buffer (unsaved).".into()),
+                        cx,
+                    );
+                    return;
+                }
+                match crate::document::write_text(
+                    &path,
+                    &proposal.new_text,
+                    crate::text_format::LineEnding::default(),
+                ) {
+                    Ok(()) => self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Accepted,
+                        Some("Applied to file on disk.".into()),
+                        cx,
+                    ),
+                    Err(e) => self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some(format!("Write failed: {e}")),
+                        cx,
+                    ),
+                }
             }
-        };
-        if agent::hash_text(&current) != proposal.base_hash || current != proposal.base_text {
-            self.set_proposal_status(
-                idx,
-                ProposalStatus::Stale,
-                Some("File changed since proposal was created.".into()),
-                cx,
-            );
-            return;
-        }
-        if let Some(pos) = self
-            .buffers
-            .iter()
-            .position(|b| b.document.path() == Some(path.as_path()))
-        {
-            let editor = self.buffers[pos].editor.clone();
-            editor.update(cx, |state, cx| {
-                let len = state.value().len();
-                state.set_selected_range(0..len, cx);
-                state.replace(proposal.new_text.clone(), window, cx);
-            });
-            self.activate(pos, window, cx);
-            self.set_proposal_status(
-                idx,
-                ProposalStatus::Accepted,
-                Some("Applied to open buffer (unsaved).".into()),
-                cx,
-            );
-            return;
-        }
-        match crate::document::write_text(
-            &path,
-            &proposal.new_text,
-            crate::text_format::LineEnding::default(),
-        ) {
-            Ok(()) => self.set_proposal_status(
-                idx,
-                ProposalStatus::Accepted,
-                Some("Applied to file on disk.".into()),
-                cx,
-            ),
-            Err(e) => self.set_proposal_status(
-                idx,
-                ProposalStatus::Stale,
-                Some(format!("Write failed: {e}")),
-                cx,
-            ),
+            agent::ProposalKind::CreateFile => {
+                let rel_path = std::path::PathBuf::from(&proposal.path);
+                let joined = if rel_path.is_absolute() {
+                    rel_path
+                } else {
+                    root.join(&rel_path)
+                };
+                let Some(parent) = joined.parent() else {
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some("Invalid file path.".into()),
+                        cx,
+                    );
+                    return;
+                };
+                let parent = match parent.canonicalize() {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.set_proposal_status(
+                            idx,
+                            ProposalStatus::Stale,
+                            Some(format!("Parent directory unavailable: {e}")),
+                            cx,
+                        );
+                        return;
+                    }
+                };
+                let root_canon = match root.canonicalize() {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.set_proposal_status(
+                            idx,
+                            ProposalStatus::Stale,
+                            Some(format!("Workspace root unavailable: {e}")),
+                            cx,
+                        );
+                        return;
+                    }
+                };
+                if !parent.starts_with(&root_canon) {
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some("Path escapes workspace root.".into()),
+                        cx,
+                    );
+                    return;
+                }
+                let Some(name) = joined.file_name() else {
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some("Invalid file path.".into()),
+                        cx,
+                    );
+                    return;
+                };
+                let path = parent.join(name);
+                if path.exists()
+                    || self
+                        .buffers
+                        .iter()
+                        .any(|b| b.document.path() == Some(path.as_path()))
+                {
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some("File already exists.".into()),
+                        cx,
+                    );
+                    return;
+                }
+                match crate::document::write_text(
+                    &path,
+                    &proposal.new_text,
+                    crate::text_format::LineEnding::default(),
+                ) {
+                    Ok(()) => {
+                        self.open_path(path, false, window, cx);
+                        // re-find proposal index
+                        if let Some((i, _)) =
+                            self.agent
+                                .items
+                                .iter()
+                                .enumerate()
+                                .find_map(|(i, item)| match item {
+                                    AgentItem::Proposal(p) if p.id == proposal_id => Some((i, ())),
+                                    _ => None,
+                                })
+                        {
+                            self.set_proposal_status(
+                                i,
+                                ProposalStatus::Accepted,
+                                Some("Created file and opened it.".into()),
+                                cx,
+                            );
+                        }
+                    }
+                    Err(e) => self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some(format!("Write failed: {e}")),
+                        cx,
+                    ),
+                }
+            }
+            agent::ProposalKind::DeleteFile => {
+                let path = match agent::resolve_existing(&root, &proposal.path) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.set_proposal_status(
+                            idx,
+                            ProposalStatus::Stale,
+                            Some(format!("Path error: {e}")),
+                            cx,
+                        );
+                        return;
+                    }
+                };
+                let current = if let Some(buf) = self
+                    .buffers
+                    .iter()
+                    .find(|b| b.document.path() == Some(path.as_path()))
+                {
+                    buf.editor.read(cx).value().to_string()
+                } else {
+                    match std::fs::read_to_string(&path) {
+                        Ok(t) => crate::text_format::normalize(t),
+                        Err(e) => {
+                            self.set_proposal_status(
+                                idx,
+                                ProposalStatus::Stale,
+                                Some(format!("Couldn't read file: {e}")),
+                                cx,
+                            );
+                            return;
+                        }
+                    }
+                };
+                if agent::hash_text(&current) != proposal.base_hash || current != proposal.base_text
+                {
+                    self.set_proposal_status(
+                        idx,
+                        ProposalStatus::Stale,
+                        Some("File changed since proposal was created.".into()),
+                        cx,
+                    );
+                    return;
+                }
+                if let Some(pos) = self
+                    .buffers
+                    .iter()
+                    .position(|b| b.document.path() == Some(path.as_path()))
+                {
+                    self.remove_buffer(self.buffers[pos].id, window, cx);
+                    // Re-find index for status update after potential item shifts? keep by id.
+                }
+                match std::fs::remove_file(&path) {
+                    Ok(()) => {
+                        // find proposal index again (items may be unchanged, but safe)
+                        if let Some((i, _)) =
+                            self.agent
+                                .items
+                                .iter()
+                                .enumerate()
+                                .find_map(|(i, item)| match item {
+                                    AgentItem::Proposal(p) if p.id == proposal_id => Some((i, ())),
+                                    _ => None,
+                                })
+                        {
+                            self.set_proposal_status(
+                                i,
+                                ProposalStatus::Accepted,
+                                Some("Deleted file.".into()),
+                                cx,
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        if let Some((i, _)) =
+                            self.agent
+                                .items
+                                .iter()
+                                .enumerate()
+                                .find_map(|(i, item)| match item {
+                                    AgentItem::Proposal(p) if p.id == proposal_id => Some((i, ())),
+                                    _ => None,
+                                })
+                        {
+                            self.set_proposal_status(
+                                i,
+                                ProposalStatus::Stale,
+                                Some(format!("Delete failed: {e}")),
+                                cx,
+                            );
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -273,54 +479,29 @@ impl Workspace {
 
     pub(super) fn build_proposal_from_args(
         &mut self,
+        tool_name: &str,
         args_json: &str,
         root: &std::path::Path,
         cx: &App,
     ) -> agent::ToolResult {
         let args: serde_json::Value =
             serde_json::from_str(args_json).unwrap_or(serde_json::Value::Null);
-        let (rel, summary, edits) = match agent::parse_proposal_args(&args) {
-            Ok(v) => v,
-            Err(e) => {
-                return agent::ToolResult {
-                    ok: false,
-                    name: "propose_edit".into(),
-                    summary: format!("propose_edit: {e}"),
-                    content: format!("error: {e}"),
-                    proposal: None,
-                };
-            }
-        };
-        let path = match agent::resolve_existing(root, &rel) {
-            Ok(p) => p,
-            Err(e) => {
-                return agent::ToolResult {
-                    ok: false,
-                    name: "propose_edit".into(),
-                    summary: format!("propose_edit {rel}: {e}"),
-                    content: format!("error: {e}"),
-                    proposal: None,
-                };
-            }
-        };
-        if path.is_dir() {
-            return agent::ToolResult {
-                ok: false,
-                name: "propose_edit".into(),
-                summary: format!("propose_edit {rel}: is a directory"),
-                content: "error: is a directory".into(),
-                proposal: None,
+
+        if tool_name == "propose_edit" {
+            let (rel, summary, edits) = match agent::parse_proposal_args(&args) {
+                Ok(v) => v,
+                Err(e) => {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "propose_edit".into(),
+                        summary: format!("propose_edit: {e}"),
+                        content: format!("error: {e}"),
+                        proposal: None,
+                    };
+                }
             };
-        }
-        let (base_text, source_note) = if let Some(buf) = self
-            .buffers
-            .iter()
-            .find(|b| b.document.path() == Some(path.as_path()))
-        {
-            (buf.editor.read(cx).value().to_string(), "open buffer")
-        } else {
-            let bytes = match std::fs::read(&path) {
-                Ok(b) => b,
+            let path = match agent::resolve_existing(root, &rel) {
+                Ok(p) => p,
                 Err(e) => {
                     return agent::ToolResult {
                         ok: false,
@@ -331,50 +512,314 @@ impl Workspace {
                     };
                 }
             };
-            if bytes.contains(&0) {
+            if path.is_dir() {
                 return agent::ToolResult {
                     ok: false,
                     name: "propose_edit".into(),
-                    summary: format!("propose_edit {rel}: binary file"),
-                    content: "error: binary file".into(),
+                    summary: format!("propose_edit {rel}: is a directory"),
+                    content: "error: is a directory".into(),
                     proposal: None,
                 };
             }
-            let text = match String::from_utf8(bytes) {
-                Ok(t) => t,
-                Err(_) => {
+            let (base_text, source_note) = if let Some(buf) = self
+                .buffers
+                .iter()
+                .find(|b| b.document.path() == Some(path.as_path()))
+            {
+                (buf.editor.read(cx).value().to_string(), "open buffer")
+            } else {
+                let bytes = match std::fs::read(&path) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        return agent::ToolResult {
+                            ok: false,
+                            name: "propose_edit".into(),
+                            summary: format!("propose_edit {rel}: {e}"),
+                            content: format!("error: {e}"),
+                            proposal: None,
+                        };
+                    }
+                };
+                if bytes.contains(&0) {
                     return agent::ToolResult {
                         ok: false,
                         name: "propose_edit".into(),
-                        summary: format!("propose_edit {rel}: not UTF-8"),
-                        content: "error: not UTF-8".into(),
+                        summary: format!("propose_edit {rel}: binary file"),
+                        content: "error: binary file".into(),
+                        proposal: None,
+                    };
+                }
+                let text = match String::from_utf8(bytes) {
+                    Ok(t) => t,
+                    Err(_) => {
+                        return agent::ToolResult {
+                            ok: false,
+                            name: "propose_edit".into(),
+                            summary: format!("propose_edit {rel}: not UTF-8"),
+                            content: "error: not UTF-8".into(),
+                            proposal: None,
+                        };
+                    }
+                };
+                (crate::text_format::normalize(text), "disk")
+            };
+            return match agent::build_edit_proposal(&rel, &summary, &edits, &base_text) {
+                Ok(proposal) => {
+                    let content = format!(
+                        "PROPOSAL (not applied): {rel}\nsource: {source_note}\nsummary: {summary}\nstatus: pending user review\n\n{}\n\nTell the user to Accept or Reject this proposal in the Agent panel.",
+                        proposal.diff
+                    );
+                    agent::ToolResult {
+                        ok: true,
+                        name: "propose_edit".into(),
+                        summary: format!("proposed edit to {rel}"),
+                        content,
+                        proposal: Some(proposal),
+                    }
+                }
+                Err(e) => agent::ToolResult {
+                    ok: false,
+                    name: "propose_edit".into(),
+                    summary: format!("propose_edit {rel}: {e}"),
+                    content: format!("error: {e}"),
+                    proposal: None,
+                },
+            };
+        }
+
+        if tool_name == "create_file" {
+            let Some(rel) = args
+                .get("path")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "create_file".into(),
+                    summary: "create_file: missing path".into(),
+                    content: "error: missing path".into(),
+                    proposal: None,
+                };
+            };
+            let summary = args
+                .get("summary")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Create file");
+            let Some(content) = args.get("content").and_then(|v| v.as_str()) else {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "create_file".into(),
+                    summary: "create_file: missing content".into(),
+                    content: "error: missing content".into(),
+                    proposal: None,
+                };
+            };
+            let rel_path = std::path::PathBuf::from(rel);
+            let joined = if rel_path.is_absolute() {
+                rel_path
+            } else {
+                root.join(&rel_path)
+            };
+            let parent = joined.parent().unwrap_or(root);
+            let parent = match parent.canonicalize() {
+                Ok(p) => p,
+                Err(e) => {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "create_file".into(),
+                        summary: format!("create_file {rel}: {e}"),
+                        content: format!("error: parent directory unavailable: {e}"),
                         proposal: None,
                     };
                 }
             };
-            (crate::text_format::normalize(text), "disk")
-        };
-        match agent::build_edit_proposal(&rel, &summary, &edits, &base_text) {
-            Ok(proposal) => {
-                let content = format!(
-                    "PROPOSAL (not applied): {rel}\nsource: {source_note}\nsummary: {summary}\nstatus: pending user review\n\n{}\n\nTell the user to Accept or Reject this proposal in the Agent panel.",
-                    proposal.diff
-                );
-                agent::ToolResult {
-                    ok: true,
-                    name: "propose_edit".into(),
-                    summary: format!("proposed edit to {rel}"),
-                    content,
-                    proposal: Some(proposal),
+            let root_canon = match root.canonicalize() {
+                Ok(p) => p,
+                Err(e) => {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "create_file".into(),
+                        summary: format!("create_file: {e}"),
+                        content: format!("error: workspace root unavailable: {e}"),
+                        proposal: None,
+                    };
                 }
+            };
+            if !parent.starts_with(&root_canon) {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "create_file".into(),
+                    summary: format!("create_file {rel}: escapes workspace root"),
+                    content: "error: path escapes workspace root".into(),
+                    proposal: None,
+                };
             }
-            Err(e) => agent::ToolResult {
-                ok: false,
-                name: "propose_edit".into(),
-                summary: format!("propose_edit {rel}: {e}"),
-                content: format!("error: {e}"),
-                proposal: None,
-            },
+            let Some(name) = joined.file_name() else {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "create_file".into(),
+                    summary: format!("create_file {rel}: invalid path"),
+                    content: "error: invalid file path".into(),
+                    proposal: None,
+                };
+            };
+            let path = parent.join(name);
+            if path.exists()
+                || self
+                    .buffers
+                    .iter()
+                    .any(|b| b.document.path() == Some(path.as_path()))
+            {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "create_file".into(),
+                    summary: format!("create_file {rel}: file already exists"),
+                    content: "error: file already exists (use propose_edit)".into(),
+                    proposal: None,
+                };
+            }
+            let new_text = crate::text_format::normalize(content.to_string());
+            let diff =
+                crate::diff::unified("", &new_text, &format!("a/{rel}"), &format!("b/{rel}"))
+                    .unwrap_or_else(|| "(no diff)".into());
+            let proposal = agent::EditProposal {
+                kind: agent::ProposalKind::CreateFile,
+                path: rel.to_string(),
+                summary: summary.to_string(),
+                base_text: String::new(),
+                new_text,
+                diff: diff.clone(),
+                base_hash: agent::hash_text(""),
+                existed: false,
+            };
+            let content = format!(
+                "PROPOSAL (not applied): {rel}\nsummary: {summary}\nstatus: pending user review\n\n{}\n\nTell the user to Accept or Reject this proposal in the Agent panel.",
+                proposal.diff
+            );
+            return agent::ToolResult {
+                ok: true,
+                name: "create_file".into(),
+                summary: format!("proposed create {rel}"),
+                content,
+                proposal: Some(proposal),
+            };
+        }
+
+        if tool_name == "delete_file" {
+            let Some(rel) = args
+                .get("path")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "delete_file".into(),
+                    summary: "delete_file: missing path".into(),
+                    content: "error: missing path".into(),
+                    proposal: None,
+                };
+            };
+            let summary = args
+                .get("summary")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Delete file");
+            let path = match agent::resolve_existing(root, rel) {
+                Ok(p) => p,
+                Err(e) => {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "delete_file".into(),
+                        summary: format!("delete_file {rel}: {e}"),
+                        content: format!("error: {e}"),
+                        proposal: None,
+                    };
+                }
+            };
+            if path.is_dir() {
+                return agent::ToolResult {
+                    ok: false,
+                    name: "delete_file".into(),
+                    summary: format!("delete_file {rel}: is a directory"),
+                    content: "error: refusing to delete a directory".into(),
+                    proposal: None,
+                };
+            }
+            let (base_text, source_note) = if let Some(buf) = self
+                .buffers
+                .iter()
+                .find(|b| b.document.path() == Some(path.as_path()))
+            {
+                (buf.editor.read(cx).value().to_string(), "open buffer")
+            } else {
+                let bytes = match std::fs::read(&path) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        return agent::ToolResult {
+                            ok: false,
+                            name: "delete_file".into(),
+                            summary: format!("delete_file {rel}: {e}"),
+                            content: format!("error: {e}"),
+                            proposal: None,
+                        };
+                    }
+                };
+                if bytes.contains(&0) {
+                    return agent::ToolResult {
+                        ok: false,
+                        name: "delete_file".into(),
+                        summary: format!("delete_file {rel}: binary file"),
+                        content: "error: binary file (v1 supports UTF-8 text only)".into(),
+                        proposal: None,
+                    };
+                }
+                let text = match String::from_utf8(bytes) {
+                    Ok(t) => crate::text_format::normalize(t),
+                    Err(_) => {
+                        return agent::ToolResult {
+                            ok: false,
+                            name: "delete_file".into(),
+                            summary: format!("delete_file {rel}: not UTF-8"),
+                            content: "error: not UTF-8".into(),
+                            proposal: None,
+                        };
+                    }
+                };
+                (text, "disk")
+            };
+            let diff =
+                crate::diff::unified(&base_text, "", &format!("a/{rel}"), &format!("b/{rel}"))
+                    .unwrap_or_else(|| "(no diff)".into());
+            let proposal = agent::EditProposal {
+                kind: agent::ProposalKind::DeleteFile,
+                path: rel.to_string(),
+                summary: summary.to_string(),
+                base_text: base_text.clone(),
+                new_text: String::new(),
+                diff: diff.clone(),
+                base_hash: agent::hash_text(&base_text),
+                existed: true,
+            };
+            let content = format!(
+                "PROPOSAL (not applied): {rel}\nsource: {source_note}\nsummary: {summary}\nstatus: pending user review\n\n{}\n\nTell the user to Accept or Reject this proposal in the Agent panel.",
+                proposal.diff
+            );
+            return agent::ToolResult {
+                ok: true,
+                name: "delete_file".into(),
+                summary: format!("proposed delete {rel}"),
+                content,
+                proposal: Some(proposal),
+            };
+        }
+
+        agent::ToolResult {
+            ok: false,
+            name: tool_name.into(),
+            summary: format!("unsupported proposal tool: {tool_name}"),
+            content: format!("error: unsupported proposal tool: {tool_name}"),
+            proposal: None,
         }
     }
 
@@ -796,6 +1241,7 @@ fn render_agent_item(index: usize, item: AgentItem, cx: &mut Context<Workspace>)
                 ProposalStatus::Rejected => "Rejected",
                 ProposalStatus::Stale => "Stale (not applied)",
             };
+            let kind_label = p.proposal.kind.label();
             let color = match p.status {
                 ProposalStatus::Pending => theme.warning,
                 ProposalStatus::Accepted => theme.success,
@@ -826,7 +1272,7 @@ fn render_agent_item(index: usize, item: AgentItem, cx: &mut Context<Workspace>)
                     div()
                         .text_xs()
                         .text_color(color)
-                        .child(format!("Proposal: {status_label}")),
+                        .child(format!("Proposal ({kind_label}): {status_label}")),
                 )
                 .child(
                     div()
@@ -1091,53 +1537,55 @@ async fn run_agent_turn(
                 } else {
                     call.id.clone()
                 };
-                let (result, proposal_state) = if name == "propose_edit" {
-                    let root2 = root.clone();
-                    let args2 = args.clone();
-                    let result = this
-                        .update(&mut cx, |workspace, cx| {
-                            workspace.build_proposal_from_args(&args2, &root2, cx)
+                let (result, proposal_state) =
+                    if name == "propose_edit" || name == "create_file" || name == "delete_file" {
+                        let root2 = root.clone();
+                        let args2 = args.clone();
+                        let name2tool = name.clone();
+                        let result = this
+                            .update(&mut cx, |workspace, cx| {
+                                workspace.build_proposal_from_args(&name2tool, &args2, &root2, cx)
+                            })
+                            .unwrap_or_else(|_| agent::ToolResult {
+                                ok: false,
+                                name: "proposal".into(),
+                                summary: "workspace unavailable".into(),
+                                content: "error: workspace unavailable".into(),
+                                proposal: None,
+                            });
+                        let made = result.proposal.clone().map(|proposal| {
+                            let id = this
+                                .update(&mut cx, |workspace, _cx| {
+                                    let id = workspace.agent.next_proposal_id;
+                                    workspace.agent.next_proposal_id += 1;
+                                    id
+                                })
+                                .unwrap_or(0);
+                            ProposalState {
+                                id,
+                                proposal,
+                                status: ProposalStatus::Pending,
+                                message: None,
+                            }
+                        });
+                        (result, made)
+                    } else {
+                        let root2 = root.clone();
+                        let name2 = name.clone();
+                        let args2 = args.clone();
+                        let result = std::thread::spawn(move || {
+                            agent::execute_tool(&name2, &args2, &root2, show_hidden)
                         })
+                        .join()
                         .unwrap_or_else(|_| agent::ToolResult {
                             ok: false,
-                            name: "propose_edit".into(),
-                            summary: "workspace unavailable".into(),
-                            content: "error: workspace unavailable".into(),
+                            name: "tool".into(),
+                            summary: "tool panicked".into(),
+                            content: "error: tool panicked".into(),
                             proposal: None,
                         });
-                    let made = result.proposal.clone().map(|proposal| {
-                        let id = this
-                            .update(&mut cx, |workspace, _cx| {
-                                let id = workspace.agent.next_proposal_id;
-                                workspace.agent.next_proposal_id += 1;
-                                id
-                            })
-                            .unwrap_or(0);
-                        ProposalState {
-                            id,
-                            proposal,
-                            status: ProposalStatus::Pending,
-                            message: None,
-                        }
-                    });
-                    (result, made)
-                } else {
-                    let root2 = root.clone();
-                    let name2 = name.clone();
-                    let args2 = args.clone();
-                    let result = std::thread::spawn(move || {
-                        agent::execute_tool(&name2, &args2, &root2, show_hidden)
-                    })
-                    .join()
-                    .unwrap_or_else(|_| agent::ToolResult {
-                        ok: false,
-                        name: "tool".into(),
-                        summary: "tool panicked".into(),
-                        content: "error: tool panicked".into(),
-                        proposal: None,
-                    });
-                    (result, None)
-                };
+                        (result, None)
+                    };
 
                 let summary = result.summary.clone();
                 let detail = if result.ok {
@@ -1189,53 +1637,55 @@ async fn run_agent_turn(
             messages.push(ChatMessage::assistant(accumulated.text.clone()));
             let name = call.name.clone();
             let args = call.arguments.clone();
-            let (result, proposal_state) = if name == "propose_edit" {
-                let root2 = root.clone();
-                let args2 = args.clone();
-                let result = this
-                    .update(&mut cx, |workspace, cx| {
-                        workspace.build_proposal_from_args(&args2, &root2, cx)
+            let (result, proposal_state) =
+                if name == "propose_edit" || name == "create_file" || name == "delete_file" {
+                    let root2 = root.clone();
+                    let args2 = args.clone();
+                    let name2tool = name.clone();
+                    let result = this
+                        .update(&mut cx, |workspace, cx| {
+                            workspace.build_proposal_from_args(&name2tool, &args2, &root2, cx)
+                        })
+                        .unwrap_or_else(|_| agent::ToolResult {
+                            ok: false,
+                            name: "proposal".into(),
+                            summary: "workspace unavailable".into(),
+                            content: "error: workspace unavailable".into(),
+                            proposal: None,
+                        });
+                    let made = result.proposal.clone().map(|proposal| {
+                        let id = this
+                            .update(&mut cx, |workspace, _cx| {
+                                let id = workspace.agent.next_proposal_id;
+                                workspace.agent.next_proposal_id += 1;
+                                id
+                            })
+                            .unwrap_or(0);
+                        ProposalState {
+                            id,
+                            proposal,
+                            status: ProposalStatus::Pending,
+                            message: None,
+                        }
+                    });
+                    (result, made)
+                } else {
+                    let root2 = root.clone();
+                    let name2 = name.clone();
+                    let args2 = args.clone();
+                    let result = std::thread::spawn(move || {
+                        agent::execute_tool(&name2, &args2, &root2, show_hidden)
                     })
+                    .join()
                     .unwrap_or_else(|_| agent::ToolResult {
                         ok: false,
-                        name: "propose_edit".into(),
-                        summary: "workspace unavailable".into(),
-                        content: "error: workspace unavailable".into(),
+                        name: "tool".into(),
+                        summary: "tool panicked".into(),
+                        content: "error: tool panicked".into(),
                         proposal: None,
                     });
-                let made = result.proposal.clone().map(|proposal| {
-                    let id = this
-                        .update(&mut cx, |workspace, _cx| {
-                            let id = workspace.agent.next_proposal_id;
-                            workspace.agent.next_proposal_id += 1;
-                            id
-                        })
-                        .unwrap_or(0);
-                    ProposalState {
-                        id,
-                        proposal,
-                        status: ProposalStatus::Pending,
-                        message: None,
-                    }
-                });
-                (result, made)
-            } else {
-                let root2 = root.clone();
-                let name2 = name.clone();
-                let args2 = args.clone();
-                let result = std::thread::spawn(move || {
-                    agent::execute_tool(&name2, &args2, &root2, show_hidden)
-                })
-                .join()
-                .unwrap_or_else(|_| agent::ToolResult {
-                    ok: false,
-                    name: "tool".into(),
-                    summary: "tool panicked".into(),
-                    content: "error: tool panicked".into(),
-                    proposal: None,
-                });
-                (result, None)
-            };
+                    (result, None)
+                };
             let summary = result.summary.clone();
             let detail = if result.ok {
                 String::new()
