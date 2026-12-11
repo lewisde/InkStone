@@ -1019,4 +1019,150 @@ three
         assert_eq!(call.name, "read_file");
         assert!(call.arguments.contains("a.rs"));
     }
+
+    #[test]
+    fn edit_proposal_builds_diff_and_hash() {
+        let base = "hello
+world
+";
+        let edits = vec![EditHunk {
+            old_text: "world".into(),
+            new_text: "inkstone".into(),
+            replace_all: false,
+        }];
+        let proposal = build_edit_proposal("note.txt", "rename", &edits, base).unwrap();
+        assert_eq!(proposal.kind, ProposalKind::Edit);
+        assert_eq!(proposal.path, "note.txt");
+        assert_eq!(proposal.base_text, base);
+        assert_eq!(
+            proposal.new_text,
+            "hello
+inkstone
+"
+        );
+        assert_eq!(proposal.base_hash, hash_text(base));
+        assert!(proposal.diff.contains("-world"));
+        assert!(proposal.diff.contains("+inkstone"));
+        assert!(proposal.existed);
+    }
+
+    #[test]
+    fn edit_proposal_rejects_missing_or_ambiguous_match() {
+        let base = "one
+two
+two
+";
+        let missing = vec![EditHunk {
+            old_text: "three".into(),
+            new_text: "3".into(),
+            replace_all: false,
+        }];
+        let err = build_edit_proposal("a.txt", "missing", &missing, base).unwrap_err();
+        assert!(err.contains("matched 0 times"), "{err}");
+
+        let ambiguous = vec![EditHunk {
+            old_text: "two".into(),
+            new_text: "2".into(),
+            replace_all: false,
+        }];
+        let err = build_edit_proposal("a.txt", "ambiguous", &ambiguous, base).unwrap_err();
+        assert!(err.contains("matched 2 times"), "{err}");
+
+        let replace_all = vec![EditHunk {
+            old_text: "two".into(),
+            new_text: "2".into(),
+            replace_all: true,
+        }];
+        let proposal = build_edit_proposal("a.txt", "replace all", &replace_all, base).unwrap();
+        assert_eq!(
+            proposal.new_text,
+            "one
+2
+2
+"
+        );
+    }
+
+    #[test]
+    fn create_file_tool_stages_new_file_and_rejects_existing() {
+        let root = temp_root("create-proposal");
+        let args = serde_json::json!({"path":"new.txt","summary":"add file","content":"hi
+"});
+        let (ok, summary, content, proposal) = create_file_tool(&args, &root);
+        assert!(ok, "{content}");
+        assert!(summary.contains("proposed create"));
+        let proposal = proposal.expect("proposal");
+        assert_eq!(proposal.kind, ProposalKind::CreateFile);
+        assert_eq!(proposal.base_text, "");
+        assert_eq!(
+            proposal.new_text,
+            "hi
+"
+        );
+        assert_eq!(proposal.base_hash, hash_text(""));
+        assert!(!proposal.existed);
+        assert!(proposal.diff.contains("+hi"));
+
+        fs::write(root.join("new.txt"), "existing").unwrap();
+        let (ok, _, content, proposal) = create_file_tool(&args, &root);
+        assert!(!ok);
+        assert!(content.contains("already exists"));
+        assert!(proposal.is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn delete_file_tool_stages_delete_and_captures_base() {
+        let root = temp_root("delete-proposal");
+        fs::write(
+            root.join("old.txt"),
+            "bye
+",
+        )
+        .unwrap();
+        let args = serde_json::json!({"path":"old.txt","summary":"remove"});
+        let (ok, summary, content, proposal) = delete_file_tool(&args, &root);
+        assert!(ok, "{content}");
+        assert!(summary.contains("proposed delete"));
+        let proposal = proposal.expect("proposal");
+        assert_eq!(proposal.kind, ProposalKind::DeleteFile);
+        assert_eq!(
+            proposal.base_text,
+            "bye
+"
+        );
+        assert_eq!(proposal.new_text, "");
+        assert_eq!(
+            proposal.base_hash,
+            hash_text(
+                "bye
+"
+            )
+        );
+        assert!(proposal.existed);
+        assert!(proposal.diff.contains("-bye"));
+
+        let missing = serde_json::json!({"path":"missing.txt","summary":"remove"});
+        let (ok, _, content, proposal) = delete_file_tool(&missing, &root);
+        assert!(!ok);
+        assert!(content.contains("error:"));
+        assert!(proposal.is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn proposal_staleness_hash_changes_when_base_changes() {
+        let base = "alpha
+";
+        let edits = vec![EditHunk {
+            old_text: "alpha".into(),
+            new_text: "beta".into(),
+            replace_all: false,
+        }];
+        let proposal = build_edit_proposal("a.txt", "change", &edits, base).unwrap();
+        let changed = "alpha!
+";
+        assert_ne!(hash_text(changed), proposal.base_hash);
+        assert!(hash_text(changed) != proposal.base_hash || changed != proposal.base_text);
+    }
 }
